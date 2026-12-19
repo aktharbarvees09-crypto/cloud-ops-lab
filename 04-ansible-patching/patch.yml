@@ -1,0 +1,46 @@
+---
+# Rolling OS patching:
+#   pre-checks -> optional vSphere snapshot -> update -> reboot if needed -> validation -> report
+#
+#   ansible-playbook patch.yml                       # all patch_targets, in waves
+#   ansible-playbook patch.yml --limit rhel9-lab-01  # one host
+#   ansible-playbook patch.yml --check --diff        # dry run (what would change)
+
+- name: Rolling OS patching with pre-checks, snapshots and validation
+  hosts: patch_targets
+  become: true
+  serial: "{{ patch_batch_size }}"
+  # Stop the rollout if any host in a wave fails, so a bad update never reaches every server
+  max_fail_percentage: 0
+
+  pre_tasks:
+    - name: Run pre-patch checks
+      ansible.builtin.import_tasks: tasks/precheck.yml
+
+  tasks:
+    - name: Take a vSphere snapshot before patching
+      ansible.builtin.include_tasks: tasks/snapshot.yml
+      when: vsphere_snapshot_enabled | bool
+
+    - name: Apply updates on RHEL-family hosts
+      ansible.builtin.include_tasks: tasks/patch_redhat.yml
+      when: ansible_facts['os_family'] == 'RedHat'
+
+    - name: Apply updates on Debian-family hosts
+      ansible.builtin.include_tasks: tasks/patch_debian.yml
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Apply updates on SUSE hosts
+      ansible.builtin.include_tasks: tasks/patch_suse.yml
+      when: ansible_facts['os_family'] == 'Suse'
+
+    - name: Reboot when the updates require it
+      ansible.builtin.reboot:
+        msg: "Reboot after OS patching (Ansible)"
+        reboot_timeout: "{{ patch_reboot_timeout }}"
+        post_reboot_delay: 30
+      when: patch_reboot_required | default(false) | bool
+
+  post_tasks:
+    - name: Run post-patch validation
+      ansible.builtin.import_tasks: tasks/postcheck.yml

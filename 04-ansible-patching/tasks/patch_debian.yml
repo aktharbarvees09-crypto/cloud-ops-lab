@@ -1,0 +1,20 @@
+---
+# Debian / Ubuntu (apt)
+
+- name: Update the apt cache and upgrade all packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: dist
+    autoremove: true
+  register: patch_apt_result
+
+- name: Check for the reboot-required flag
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: patch_reboot_flag
+
+- name: Record whether a reboot is required
+  ansible.builtin.set_fact:
+    patch_reboot_required: "{{ patch_reboot_flag.stat.exists }}"
+    patch_changed: "{{ patch_apt_result is changed }}"

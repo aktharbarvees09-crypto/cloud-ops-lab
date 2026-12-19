@@ -1,0 +1,105 @@
+---
+groups:
+  - name: availability
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          description: "Prometheus has not been able to scrape {{ $labels.instance }} for more than 1 minute."
+          runbook: "runbooks/service-down.md"
+
+      - alert: NginxDown
+        expr: nginx_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nginx is not responding to the exporter"
+          description: "nginx-prometheus-exporter cannot read stub_status from nginx."
+          runbook: "runbooks/service-down.md"
+
+  - name: host-resources
+    rules:
+      - alert: HostDiskSpaceLow
+        expr: |
+          (
+            node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+          ) * 100 < 15
+          and node_filesystem_readonly{fstype!~"tmpfs|overlay|squashfs|ramfs"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk space low on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Only {{ printf \"%.1f\" $value }}% free on {{ $labels.mountpoint }}."
+          runbook: "runbooks/disk-full.md"
+
+      - alert: HostDiskSpaceCritical
+        expr: |
+          (
+            node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+          ) * 100 < 5
+          and node_filesystem_readonly{fstype!~"tmpfs|overlay|squashfs|ramfs"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disk almost full on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Only {{ printf \"%.1f\" $value }}% free on {{ $labels.mountpoint }}."
+          runbook: "runbooks/disk-full.md"
+
+      - alert: HostDiskWillFillIn4Hours
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}[1h], 4 * 3600) < 0
+          and
+          (
+            node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+          ) * 100 < 40
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} is predicted to fill within 4 hours"
+          description: "Linear prediction over the last hour says this filesystem runs out of space soon."
+          runbook: "runbooks/disk-full.md"
+
+      - alert: HostHighCpuUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU on {{ $labels.instance }}"
+          description: "CPU usage has been above 85% for 10 minutes (current {{ printf \"%.0f\" $value }}%)."
+
+      - alert: HostHighMemoryUsage
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory usage has been above 90% for 10 minutes (current {{ printf \"%.0f\" $value }}%)."
+
+  - name: demo-app-latency
+    rules:
+      - alert: AppHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="app",path="/"}[5m]))
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Demo app p95 latency above 500 ms"
+          description: "p95 latency is {{ printf \"%.3f\" $value }}s over the last 5 minutes."
+          runbook: "runbooks/high-error-rate-slo-burn.md"

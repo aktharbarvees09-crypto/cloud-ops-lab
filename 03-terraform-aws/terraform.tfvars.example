@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is git-ignored.
+aws_region       = "me-central-1"
+environment      = "lab"
+instance_type    = "t3.micro"
+enable_flow_logs = false
+
+# Optional: your public IP for SSH (find it with: curl -s https://checkip.amazonaws.com)
+# admin_cidr = "203.0.113.10/32"
+
+# Optional: get alarm emails (confirm the subscription email AWS sends you)
+# alarm_email = "you@example.com"

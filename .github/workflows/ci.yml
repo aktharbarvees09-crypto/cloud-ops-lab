@@ -1,0 +1,203 @@
+---
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: the workflow only needs to read the code.
+# (No pull_request_target and no secrets are used, so forks cannot reach anything sensitive.)
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: YAML and shell lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: yamllint
+        run: pipx run yamllint --strict .
+
+      - name: shellcheck
+        run: |
+          shellcheck \
+            01-observability-stack/nginx/gen-certs.sh \
+            03-terraform-aws/modules/web/user_data.sh \
+            05-ops-scripts/healthcheck.sh
+
+  python:
+    name: Python tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test tools
+        run: pip install pytest ruff
+
+      - name: ruff
+        run: ruff check .
+
+      - name: pytest
+        run: python -m pytest -q 05-ops-scripts/tests
+
+  observability:
+    name: Observability stack (config check + smoke test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 01-observability-stack
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Prometheus config and rules
+        run: |
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint promtool \
+            prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint promtool \
+            prom/prometheus:v2.55.1 check rules /etc/prometheus/rules/alerts.yml /etc/prometheus/rules/slo.yml
+
+      - name: Check Alertmanager config
+        run: |
+          docker run --rm -v "$PWD/alertmanager:/etc/alertmanager:ro" --entrypoint amtool \
+            prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.yml
+
+      - name: Validate Grafana dashboard JSON
+        run: python3 -m json.tool grafana/dashboards/cloud-ops-lab-overview.json > /dev/null
+
+      - name: Start the stack
+        run: |
+          ./nginx/gen-certs.sh
+          docker compose config --quiet
+          docker compose up -d --build
+
+      - name: Smoke test through Nginx and Prometheus
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsk https://localhost:8443/healthz > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsk https://localhost:8443/ | tee /dev/stderr | grep -q "hello from cloud-ops-lab"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = "301"
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:8443/metrics)" = "404"
+          for i in $(seq 1 30); do
+            down=$(curl -s localhost:9090/api/v1/targets \
+              | jq '[.data.activeTargets[] | select(.health != "up")] | length')
+            total=$(curl -s localhost:9090/api/v1/targets | jq '.data.activeTargets | length')
+            if [ "$total" -ge 4 ] && [ "$down" -eq 0 ]; then echo "All $total targets up"; exit 0; fi
+            sleep 3
+          done
+          curl -s localhost:9090/api/v1/targets | jq '.data.activeTargets[] | {job: .labels.job, health, lastError}'
+          exit 1
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail=80
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  kubernetes:
+    name: Kubernetes manifests (deploy to kind)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Render manifests
+        run: kubectl kustomize 02-kubernetes/manifests > rendered.yaml
+
+      - name: Schema validation (kubeconform)
+        run: |
+          docker run --rm -v "$PWD:/work" ghcr.io/yannh/kubeconform:v0.6.7 \
+            -strict -summary /work/rendered.yaml
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: cloud-ops-lab
+          config: 02-kubernetes/kind-cluster.yaml
+
+      - name: Build and load the app image
+        run: |
+          docker build -t cloud-ops-lab/app:1.0.0 01-observability-stack/app
+          kind load docker-image cloud-ops-lab/app:1.0.0 --name cloud-ops-lab
+
+      - name: Deploy and wait for rollout
+        run: |
+          kubectl apply -k 02-kubernetes/manifests
+          kubectl -n cloud-ops-lab rollout status deployment/demo-app --timeout=180s
+          kubectl -n cloud-ops-lab get pods -o wide
+
+      - name: Test the service from inside the namespace
+        run: |
+          kubectl -n cloud-ops-lab wait --for=condition=Available deployment/demo-app --timeout=60s
+          kubectl -n cloud-ops-lab port-forward svc/demo-app 8081:80 &
+          sleep 5
+          curl -fs localhost:8081/healthz
+          curl -fs localhost:8081/ | grep -q "hello from cloud-ops-lab"
+
+      - name: Show cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n cloud-ops-lab get all
+          kubectl -n cloud-ops-lab get events --sort-by=.lastTimestamp | tail -30
+
+  terraform:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 03-terraform-aws
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff
+
+      - name: terraform init (no backend, no credentials needed)
+        run: terraform init -backend=false -input=false
+
+      - name: terraform validate
+        run: terraform validate
+
+  ansible:
+    name: Ansible syntax and lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 04-ansible-patching
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible
+        run: pip install ansible-core ansible-lint
+
+      - name: Install collections
+        run: ansible-galaxy collection install -r requirements.yml
+
+      - name: Syntax check
+        run: |
+          for playbook in patch.yml harden.yml rollback.yml; do
+            ansible-playbook -i inventory/hosts.example.ini --syntax-check "$playbook"
+          done
+
+      - name: ansible-lint
+        run: ansible-lint patch.yml harden.yml rollback.yml

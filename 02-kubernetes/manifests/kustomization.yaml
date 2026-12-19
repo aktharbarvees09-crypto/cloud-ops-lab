@@ -1,0 +1,27 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: cloud-ops-lab
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - networkpolicy.yaml
+
+# Lab-only placeholder. In a real cluster the secret comes from a secret manager
+# (e.g. External Secrets Operator, Sealed Secrets, or the cloud provider's vault),
+# never from a value committed to git.
+secretGenerator:
+  - name: demo-app-secret
+    literals:
+      - DEMO_API_TOKEN=lab-placeholder-not-a-real-secret
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: cloud-ops-lab
+    includeSelectors: false

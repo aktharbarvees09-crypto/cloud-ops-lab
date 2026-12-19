@@ -1,0 +1,20 @@
+---
+# Only pods in the same namespace may reach the app on its HTTP port.
+# Enforced only if the cluster's CNI supports NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: demo-app-allow-same-namespace
+  labels:
+    app.kubernetes.io/name: demo-app
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: demo-app
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080

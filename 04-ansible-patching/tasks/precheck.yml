@@ -1,0 +1,41 @@
+---
+- name: Work out free space on /
+  ansible.builtin.set_fact:
+    precheck_root_free_mb: >-
+      {{ ((ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | map(attribute='size_available') | first | default(0)) | int) // 1048576 }}
+    precheck_boot_mount: "{{ ansible_facts['mounts'] | selectattr('mount', 'equalto', '/boot') | list }}"
+
+- name: Check there is enough free space on / for the updates
+  ansible.builtin.assert:
+    that:
+      - precheck_root_free_mb | int >= patch_min_free_mb_root | int
+    fail_msg: "Only {{ precheck_root_free_mb }} MB free on /, need {{ patch_min_free_mb_root }} MB. See runbooks/disk-full.md"
+    success_msg: "/ has {{ precheck_root_free_mb }} MB free"
+
+- name: Check there is enough free space on /boot for a new kernel
+  ansible.builtin.assert:
+    that:
+      - (precheck_boot_mount[0].size_available | int) // 1048576 >= patch_min_free_mb_boot | int
+    fail_msg: "/boot is too full for a new kernel. Remove old kernels first."
+    success_msg: "/boot has enough free space"
+  when: precheck_boot_mount | length > 0
+
+- name: Collect service states before patching
+  ansible.builtin.service_facts:
+
+- name: Remember which services were running before patching
+  ansible.builtin.set_fact:
+    precheck_running_services: >-
+      {{ ansible_facts['services'] | dict2items
+         | selectattr('value.state', 'equalto', 'running')
+         | map(attribute='key')
+         | reject('match', patch_ignore_services_regex)
+         | list }}
+    precheck_kernel: "{{ ansible_facts['kernel'] }}"
+
+- name: Show pre-patch summary
+  ansible.builtin.debug:
+    msg:
+      - "OS: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+      - "Kernel: {{ precheck_kernel }}"
+      - "Running services recorded: {{ precheck_running_services | length }}"

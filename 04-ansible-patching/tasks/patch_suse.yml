@@ -1,0 +1,20 @@
+---
+# SLES / openSUSE (zypper)
+
+- name: Install available updates
+  community.general.zypper:
+    name: "*"
+    state: latest  # noqa: package-latest
+    update_cache: true
+  register: patch_zypper_result
+
+- name: Check whether the updates need a reboot
+  ansible.builtin.command: zypper needs-rebooting  # noqa: command-instead-of-module
+  register: patch_zypper_reboot
+  changed_when: false
+  failed_when: patch_zypper_reboot.rc not in [0, 102]
+
+- name: Record whether a reboot is required
+  ansible.builtin.set_fact:
+    patch_reboot_required: "{{ patch_zypper_reboot.rc == 102 }}"
+    patch_changed: "{{ patch_zypper_result is changed }}"

@@ -1,0 +1,17 @@
+---
+- name: Create a pre-patch snapshot in vCenter
+  community.vmware.vmware_guest_snapshot:
+    hostname: "{{ vcenter_hostname }}"
+    username: "{{ vcenter_username }}"
+    password: "{{ vcenter_password }}"
+    validate_certs: "{{ vcenter_validate_certs }}"
+    datacenter: "{{ vcenter_datacenter }}"
+    folder: "{{ vcenter_folder }}"
+    name: "{{ vm_name | default(inventory_hostname) }}"
+    state: present
+    snapshot_name: "pre-patch-{{ ansible_facts['date_time']['date'] }}"
+    description: "Taken by Ansible before OS patching. Remove after successful validation."
+    quiesce: false
+    memory_dump: false
+  delegate_to: localhost
+  become: false

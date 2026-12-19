@@ -1,0 +1,36 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+terraform.tfvars
+backend.tf
+
+# Lab certificates and secrets (never commit these)
+01-observability-stack/nginx/certs/
+*.pem
+*.key
+.env
+
+# Ansible
+04-ansible-patching/inventory/hosts.ini
+04-ansible-patching/inventory/group_vars/vault.yml
+04-ansible-patching/reports/
+*.retry
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Kubernetes
+rendered.yaml
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

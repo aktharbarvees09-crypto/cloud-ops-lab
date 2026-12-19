@@ -1,0 +1,68 @@
+---
+# SLO for the demo app
+#   SLI:  share of requests to "/" that do NOT return 5xx
+#   SLO:  99.5% over a rolling 30 days  ->  error budget = 0.5% (0.005)
+#
+# Burn-rate alerting follows the multi-window, multi-burn-rate approach from
+# the Google SRE Workbook:
+#   page   when 1h AND 5m burn rate > 14.4  (2% of 30-day budget gone in 1 hour)
+#   ticket when 6h AND 30m burn rate > 6    (5% of 30-day budget gone in 6 hours)
+
+groups:
+  - name: slo-demo-app-recording
+    interval: 30s
+    rules:
+      - record: sli:demo_app_errors:ratio_rate5m
+        expr: |
+          sum(rate(http_requests_total{job="app",path="/",code=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{job="app",path="/"}[5m]))
+
+      - record: sli:demo_app_errors:ratio_rate30m
+        expr: |
+          sum(rate(http_requests_total{job="app",path="/",code=~"5.."}[30m]))
+          /
+          sum(rate(http_requests_total{job="app",path="/"}[30m]))
+
+      - record: sli:demo_app_errors:ratio_rate1h
+        expr: |
+          sum(rate(http_requests_total{job="app",path="/",code=~"5.."}[1h]))
+          /
+          sum(rate(http_requests_total{job="app",path="/"}[1h]))
+
+      - record: sli:demo_app_errors:ratio_rate6h
+        expr: |
+          sum(rate(http_requests_total{job="app",path="/",code=~"5.."}[6h]))
+          /
+          sum(rate(http_requests_total{job="app",path="/"}[6h]))
+
+      - record: slo:demo_app:error_budget
+        expr: vector(0.005)
+
+  - name: slo-demo-app-alerts
+    rules:
+      - alert: DemoAppErrorBudgetFastBurn
+        expr: |
+          sli:demo_app_errors:ratio_rate1h > (14.4 * 0.005)
+          and
+          sli:demo_app_errors:ratio_rate5m > (14.4 * 0.005)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Demo app is burning its error budget fast (page)"
+          description: "Error ratio over 1h is {{ printf \"%.2f\" $value }}, above 14.4x the 0.5% budget."
+          runbook: "runbooks/high-error-rate-slo-burn.md"
+
+      - alert: DemoAppErrorBudgetSlowBurn
+        expr: |
+          sli:demo_app_errors:ratio_rate6h > (6 * 0.005)
+          and
+          sli:demo_app_errors:ratio_rate30m > (6 * 0.005)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Demo app is steadily burning its error budget (ticket)"
+          description: "Error ratio over 6h is {{ printf \"%.2f\" $value }}, above 6x the 0.5% budget."
+          runbook: "runbooks/high-error-rate-slo-burn.md"

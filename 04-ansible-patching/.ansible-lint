@@ -1,0 +1,5 @@
+---
+# Multi-line Jinja expressions in this lab are laid out for readability,
+# so report spacing differences as warnings instead of failures.
+warn_list:
+  - jinja[spacing]

@@ -1,0 +1,16 @@
+# Remote state: copy this file to backend.tf and fill in your own bucket.
+# Create the state bucket once, by hand or in a separate bootstrap stack,
+# with versioning and encryption turned on.
+terraform {
+  backend "s3" {
+    bucket       = "your-terraform-state-bucket"
+    key          = "cloud-ops-lab/terraform.tfstate"
+    region       = "me-central-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+
+# use_lockfile enables S3-native state locking (Terraform 1.10 and later).
+# On older Terraform versions, use a DynamoDB table instead:
+#   dynamodb_table = "terraform-locks"

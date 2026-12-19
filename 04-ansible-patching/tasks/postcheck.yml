@@ -1,0 +1,77 @@
+---
+- name: Refresh facts after patching
+  ansible.builtin.setup:
+
+- name: Collect service states after patching
+  ansible.builtin.service_facts:
+
+- name: Find services that were running before patching but are not running now
+  ansible.builtin.set_fact:
+    postcheck_stopped_services: >-
+      {{ precheck_running_services | difference(
+           ansible_facts['services'] | dict2items
+           | selectattr('value.state', 'equalto', 'running')
+           | map(attribute='key') | list) }}
+
+- name: Check every previously running service is running again
+  ansible.builtin.assert:
+    that:
+      - postcheck_stopped_services | length == 0
+    fail_msg: >-
+      Not running after patching: {{ postcheck_stopped_services | join(', ') }}.
+      Investigate, then roll back from the snapshot if needed (see rollback.yml).
+    success_msg: "All {{ precheck_running_services | length }} services that were running before are running now"
+
+- name: Check required ports are listening
+  ansible.builtin.wait_for:
+    port: "{{ item }}"
+    state: started
+    timeout: 60
+  loop: "{{ patch_ports_to_verify }}"
+
+- name: Show post-patch summary
+  ansible.builtin.debug:
+    msg:
+      - "Kernel: {{ precheck_kernel }} -> {{ ansible_facts['kernel'] }}"
+      - "Packages changed: {{ patch_changed | default(false) }}"
+      - "Rebooted: {{ patch_reboot_required | default(false) }}"
+
+- name: Make sure the report directory exists on the control node
+  ansible.builtin.file:
+    path: "{{ patch_report_dir }}"
+    state: directory
+    mode: "0750"
+  delegate_to: localhost
+  become: false
+
+- name: Write the patch report header (CSV)
+  ansible.builtin.lineinfile:
+    path: "{{ patch_report_dir }}/patch-report-{{ ansible_facts['date_time']['date'] }}.csv"
+    line: "host,os,kernel_before,kernel_after,packages_changed,rebooted,status"
+    insertbefore: BOF
+    create: true
+    mode: "0640"
+  delegate_to: localhost
+  become: false
+  throttle: 1
+
+- name: Append this host to the patch report (CSV)
+  vars:
+    report_fields:
+      - "{{ inventory_hostname }}"
+      - "{{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+      - "{{ precheck_kernel }}"
+      - "{{ ansible_facts['kernel'] }}"
+      - "{{ patch_changed | default(false) }}"
+      - "{{ patch_reboot_required | default(false) }}"
+      - "OK"
+  ansible.builtin.lineinfile:
+    path: "{{ patch_report_dir }}/patch-report-{{ ansible_facts['date_time']['date'] }}.csv"
+    regexp: "^{{ inventory_hostname }},"
+    line: "{{ report_fields | join(',') }}"
+    insertafter: EOF
+    create: true
+    mode: "0640"
+  delegate_to: localhost
+  become: false
+  throttle: 1

@@ -1,0 +1,58 @@
+---
+# Revert hosts to their pre-patch vSphere snapshot. Deliberately needs explicit input:
+#
+#   ansible-playbook rollback.yml \
+#     -e rollback_hosts=rhel9-lab-01 \
+#     -e rollback_snapshot_name=pre-patch-2026-12-16 \
+#     -e confirm_rollback=yes
+
+- name: Roll hosts back to their pre-patch snapshot
+  hosts: "{{ rollback_hosts | default('no_hosts_selected') }}"
+  gather_facts: false
+  serial: 1
+
+  tasks:
+    - name: Refuse to run without explicit confirmation
+      ansible.builtin.assert:
+        that:
+          - rollback_snapshot_name is defined
+          - confirm_rollback | default('no') == 'yes'
+        fail_msg: "Set rollback_snapshot_name and confirm_rollback=yes to roll back."
+
+    - name: Revert the VM to the snapshot
+      community.vmware.vmware_guest_snapshot:
+        hostname: "{{ vcenter_hostname }}"
+        username: "{{ vcenter_username }}"
+        password: "{{ vcenter_password }}"
+        validate_certs: "{{ vcenter_validate_certs }}"
+        datacenter: "{{ vcenter_datacenter }}"
+        folder: "{{ vcenter_folder }}"
+        name: "{{ vm_name | default(inventory_hostname) }}"
+        state: revert
+        snapshot_name: "{{ rollback_snapshot_name }}"
+      delegate_to: localhost
+
+    - name: Make sure the VM is powered on after the revert
+      community.vmware.vmware_guest_powerstate:
+        hostname: "{{ vcenter_hostname }}"
+        username: "{{ vcenter_username }}"
+        password: "{{ vcenter_password }}"
+        validate_certs: "{{ vcenter_validate_certs }}"
+        datacenter: "{{ vcenter_datacenter }}"
+        folder: "{{ vcenter_folder }}"
+        name: "{{ vm_name | default(inventory_hostname) }}"
+        state: powered-on
+      delegate_to: localhost
+
+    - name: Wait until the host is reachable again
+      ansible.builtin.wait_for_connection:
+        timeout: 600
+
+    - name: Show the kernel the host is running after rollback
+      ansible.builtin.command: uname -r
+      register: rollback_kernel
+      changed_when: false
+
+    - name: Report rollback result
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} rolled back to {{ rollback_snapshot_name }}, kernel {{ rollback_kernel.stdout }}"

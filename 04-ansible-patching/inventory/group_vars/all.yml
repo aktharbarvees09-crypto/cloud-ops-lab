@@ -1,0 +1,42 @@
+---
+# ---------------------------------------------------------------------------
+# Patching behaviour
+# ---------------------------------------------------------------------------
+# How many hosts to patch at once. "25%" = four waves; use 1 for one-at-a-time.
+patch_batch_size: "25%"
+
+# Pre-check thresholds
+patch_min_free_mb_root: 1024
+patch_min_free_mb_boot: 100
+
+# Only install security updates (dnf only)
+patch_security_only: false
+
+# Packages never to update in this run (dnf only), e.g. ["kernel*"]
+patch_exclude_packages: []
+
+patch_reboot_timeout: 900
+
+# TCP ports that must be listening after patching
+patch_ports_to_verify:
+  - 22
+
+# Services that may legitimately stop on their own; ignored by the
+# "everything that was running before is running after" check.
+patch_ignore_services_regex: "^(user@|session-|packagekit|dnf-makecache|fwupd|apt-daily|unattended-upgrades|systemd-(hostnamed|timedated|localed)|man-db)"
+
+# CSV report written on the control node
+patch_report_dir: "{{ playbook_dir }}/reports"
+
+# ---------------------------------------------------------------------------
+# vSphere snapshots (optional)
+# ---------------------------------------------------------------------------
+vsphere_snapshot_enabled: false
+vcenter_hostname: vcenter.lab.local
+vcenter_username: ansible@vsphere.local
+# Keep the real password in an Ansible Vault file, never in plain text:
+#   ansible-vault create inventory/group_vars/vault.yml   ->  vault_vcenter_password: "..."
+vcenter_password: "{{ vault_vcenter_password | default('') }}"
+vcenter_validate_certs: true
+vcenter_datacenter: LAB-DC
+vcenter_folder: /LAB-DC/vm/lab

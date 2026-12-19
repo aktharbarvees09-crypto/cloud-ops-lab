@@ -1,0 +1,41 @@
+---
+# Alert routing for the lab.
+# Alerts are visible in the Alertmanager UI (http://localhost:9093).
+# To send them somewhere real, add a receiver below (examples commented out).
+
+route:
+  receiver: default
+  group_by: ["alertname", "severity"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: on-call
+      repeat_interval: 1h
+
+# Do not send the warning if the critical version of the same alert is firing
+inhibit_rules:
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ["alertname", "instance"]
+
+receivers:
+  - name: default
+  - name: on-call
+    # Example: Slack (store the webhook URL outside git, e.g. a mounted file)
+    # slack_configs:
+    #   - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+    #     channel: "#ops-alerts"
+    #     send_resolved: true
+    #
+    # Example: email
+    # email_configs:
+    #   - to: oncall@example.com
+    #     from: alertmanager@example.com
+    #     smarthost: smtp.example.com:587
+    #     auth_username: alertmanager@example.com
+    #     auth_password_file: /etc/alertmanager/secrets/smtp_password

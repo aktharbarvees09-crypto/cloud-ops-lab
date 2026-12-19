@@ -1,0 +1,28 @@
+---
+# RHEL / CentOS Stream / Rocky / Alma 8+ and Amazon Linux 2023 (dnf)
+
+- name: Make sure the needs-restarting plugin is installed
+  ansible.builtin.dnf:
+    name: dnf-plugins-core
+    state: present
+
+- name: Install available updates
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    update_only: true
+    update_cache: true
+    security: "{{ patch_security_only | bool }}"
+    exclude: "{{ patch_exclude_packages }}"
+  register: patch_dnf_result
+
+- name: Check whether the updates need a reboot
+  ansible.builtin.command: dnf needs-restarting -r  # noqa: command-instead-of-module
+  register: patch_needs_restarting
+  changed_when: false
+  failed_when: patch_needs_restarting.rc not in [0, 1]
+
+- name: Record whether a reboot is required
+  ansible.builtin.set_fact:
+    patch_reboot_required: "{{ patch_needs_restarting.rc == 1 }}"
+    patch_changed: "{{ patch_dnf_result is changed }}"

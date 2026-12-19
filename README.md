@@ -1,0 +1,90 @@
+# cloud-ops-lab
+
+[![CI](https://github.com/aktharbarvees09-crypto/cloud-ops-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/aktharbarvees09-crypto/cloud-ops-lab/actions/workflows/ci.yml)
+
+Hands-on cloud operations and DevOps lab: monitoring with SLOs, Kubernetes operations, AWS infrastructure as code, automated Linux patching, ops scripting and incident runbooks.
+
+This is a personal lab. It rebuilds, at small scale and with open-source tools, the operational patterns I have used in production. Every lab can be run on a laptop, or for Lab 03 in a low-cost AWS account, and comes with **break-it / fix-it exercises** and matching runbooks. No employer or client code or data is included.
+
+## Labs
+
+| # | Lab | What it covers | Tools |
+|---|---|---|---|
+| 01 | [Observability stack](01-observability-stack/) | Metrics, dashboards, alerting, SLIs/SLOs, error budgets, burn-rate alerts, TLS reverse proxy | Prometheus, Alertmanager, Grafana, Nginx, Docker Compose |
+| 02 | [Kubernetes operations](02-kubernetes/) | Deployments, Services, ConfigMaps, Secrets, probes, HPA, PDB, rolling updates and rollback, pod security, NetworkPolicy | Kubernetes (kind), Kustomize, kubectl |
+| 03 | [AWS with Terraform](03-terraform-aws/) | Modular IaC: VPC across AZs, hardened EC2, IAM, CloudWatch alarms → SNS, encrypted versioned S3 backups, remote state | Terraform, AWS (VPC, EC2, IAM, S3, CloudWatch, SNS, SSM) |
+| 04 | [Automated patching](04-ansible-patching/) | Rolling OS patching with pre-checks, vSphere snapshots, reboot handling, post-patch validation, rollback, compliance report, SSH/sudo hardening | Ansible, dnf / apt / zypper, VMware vSphere |
+| 05 | [Ops scripts](05-ops-scripts/) | Host health checks with monitoring-style exit codes; SHA-256 backup and migration verification | Bash, Python, pytest |
+| – | [Runbooks](runbooks/) | Disk full, service down, error-budget burn, SLO policy, blameless post-incident review | Markdown |
+
+## How the pieces fit
+
+```mermaid
+flowchart LR
+    subgraph L01[Lab 01: observability]
+        U[Client] -->|HTTPS| N[Nginx TLS proxy] --> A[Demo app /metrics]
+        P[Prometheus] -->|scrape| A
+        P -->|scrape| NE[node-exporter]
+        P -->|alerts| AM[Alertmanager]
+        G[Grafana] --> P
+    end
+    subgraph L02[Lab 02: Kubernetes]
+        K[Deployment + HPA + PDB] --> S[Service]
+    end
+    subgraph L03[Lab 03: AWS]
+        T[Terraform] --> VPC[VPC + EC2 + S3 + CloudWatch]
+    end
+    subgraph L04[Lab 04: patching]
+        AN[Ansible] -->|snapshot, patch, validate| VM[Linux VMs]
+    end
+    A -. same image .-> K
+    AM -. runbooks .-> R[("runbooks/")]
+    CI[GitHub Actions] -->|lint, test, deploy to kind, smoke test| L01 & L02 & L03 & L04
+```
+
+## Quick start
+
+```bash
+git clone https://github.com/aktharbarvees09-crypto/cloud-ops-lab.git
+cd cloud-ops-lab
+
+# Lab 01: full monitoring stack on your laptop (needs Docker)
+cd 01-observability-stack && ./nginx/gen-certs.sh && docker compose up -d --build
+# Grafana http://localhost:3000 · Prometheus http://localhost:9090 · app https://localhost:8443
+```
+
+Each lab's README has the full steps and exercises.
+
+## Continuous integration
+
+Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+| Job | Checks |
+|---|---|
+| Lint | `yamllint` on all YAML, `shellcheck` on all shell scripts |
+| Python | `ruff` and `pytest` for the ops scripts |
+| Observability | `promtool` on the Prometheus config and rules, `amtool` on Alertmanager. Then it starts the whole stack and smoke-tests it: HTTPS through Nginx, the HTTP→HTTPS redirect, `/metrics` hidden, all Prometheus targets up |
+| Kubernetes | `kubeconform` schema validation, then a real deploy to a 3-node kind cluster under the *restricted* Pod Security Standard, with a rollout check and a request to the Service |
+| Terraform | `terraform fmt -check`, `init`, `validate` |
+| Ansible | `--syntax-check` and `ansible-lint` on every playbook |
+
+The workflow follows current GitHub Actions security practice: read-only `permissions`, no `pull_request_target`, and no secrets, so nothing sensitive can leak into logs.
+
+## Repository layout
+
+```
+.
+├── 01-observability-stack/   app, nginx, prometheus (rules), alertmanager, grafana (dashboards as code)
+├── 02-kubernetes/            kind cluster config, Kustomize manifests
+├── 03-terraform-aws/         root module + modules/{network,web,backup-bucket}
+├── 04-ansible-patching/      patch.yml, rollback.yml, harden.yml, tasks/, inventory/
+├── 05-ops-scripts/           healthcheck.sh, verify_backup.py, tests/
+├── runbooks/                 incident runbooks, SLO policy, post-incident template
+└── .github/workflows/ci.yml  CI pipeline
+```
+
+## Author
+
+**Akthar Barvees**, Cloud Operations & DevOps Engineer, Dubai, UAE · [LinkedIn](https://www.linkedin.com/in/akthar-barvees-648b48434)
+
+Licensed under the [MIT License](LICENSE).
