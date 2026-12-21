@@ -34,7 +34,8 @@ cp inventory/hosts.example.ini inventory/hosts.ini      # put your VMs here
 
 ansible all -m ansible.builtin.ping                     # connectivity
 ansible-playbook patch.yml --check --diff               # dry run
-ansible-playbook patch.yml                              # patch in waves
+ansible-playbook patch.yml                              # patch in waves of 25%
+ansible-playbook patch.yml -e patch_batch_size=1        # or one host at a time
 cat reports/patch-report-*.csv                          # host,os,kernel_before,kernel_after,changed,rebooted,status
 ```
 

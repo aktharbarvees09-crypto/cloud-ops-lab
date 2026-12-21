@@ -21,7 +21,7 @@ jobs:
     name: YAML and shell lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: yamllint
         run: pipx run yamllint --strict .
@@ -37,9 +37,9 @@ jobs:
     name: Python tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -59,7 +59,7 @@ jobs:
       run:
         working-directory: 01-observability-stack
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check Prometheus config and rules
         run: |
@@ -113,7 +113,7 @@ jobs:
     name: Kubernetes manifests (deploy to kind)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Render manifests
         run: kubectl kustomize 02-kubernetes/manifests > rendered.yaml
@@ -161,7 +161,7 @@ jobs:
       run:
         working-directory: 03-terraform-aws
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: hashicorp/setup-terraform@v3
 
@@ -181,9 +181,9 @@ jobs:
       run:
         working-directory: 04-ansible-patching
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 

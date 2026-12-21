@@ -5,11 +5,15 @@
 #   ansible-playbook patch.yml                       # all patch_targets, in waves
 #   ansible-playbook patch.yml --limit rhel9-lab-01  # one host
 #   ansible-playbook patch.yml --check --diff        # dry run (what would change)
+#   ansible-playbook patch.yml -e patch_batch_size=1 # one host at a time
+#
+# patch_batch_size must be passed with -e: "serial" is evaluated before
+# inventory/group variables are loaded, so group_vars cannot set it.
 
 - name: Rolling OS patching with pre-checks, snapshots and validation
   hosts: patch_targets
   become: true
-  serial: "{{ patch_batch_size }}"
+  serial: "{{ patch_batch_size | default('25%') }}"
   # Stop the rollout if any host in a wave fails, so a bad update never reaches every server
   max_fail_percentage: 0
 

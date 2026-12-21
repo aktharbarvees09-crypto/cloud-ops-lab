@@ -2,8 +2,9 @@
 # ---------------------------------------------------------------------------
 # Patching behaviour
 # ---------------------------------------------------------------------------
-# How many hosts to patch at once. "25%" = four waves; use 1 for one-at-a-time.
-patch_batch_size: "25%"
+# Batch size (how many hosts at once) is set on the command line, because play
+# keywords like "serial" cannot read group_vars:
+#   ansible-playbook patch.yml -e patch_batch_size=1     (default is 25%)
 
 # Pre-check thresholds
 patch_min_free_mb_root: 1024
