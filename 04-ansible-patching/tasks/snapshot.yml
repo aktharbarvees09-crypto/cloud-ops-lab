@@ -1,6 +1,6 @@
 ---
 - name: Create a pre-patch snapshot in vCenter
-  community.vmware.vmware_guest_snapshot:
+  vmware.vmware.vm_snapshot:
     hostname: "{{ vcenter_hostname }}"
     username: "{{ vcenter_username }}"
     password: "{{ vcenter_password }}"

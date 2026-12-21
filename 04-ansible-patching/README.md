@@ -30,6 +30,7 @@ Needs Ansible (`pip install ansible-core`) and a few disposable Linux VMs: Virtu
 ```bash
 cd 04-ansible-patching
 ansible-galaxy collection install -r requirements.yml
+pip install pyvmomi                                     # only needed for vSphere snapshots
 cp inventory/hosts.example.ini inventory/hosts.ini      # put your VMs here
 
 ansible all -m ansible.builtin.ping                     # connectivity

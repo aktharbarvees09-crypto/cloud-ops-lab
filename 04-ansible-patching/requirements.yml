@@ -1,4 +1,8 @@
 ---
 collections:
   - name: community.general
-  - name: community.vmware
+  # vmware.vmware replaces the VM modules that were deprecated or removed
+  # from community.vmware (vm_snapshot, vm_snapshot_revert, vm_powerstate).
+  # Its modules also need the pyvmomi Python library: pip install pyvmomi
+  - name: vmware.vmware
+    version: ">=2.9.0"

@@ -20,7 +20,7 @@
         fail_msg: "Set rollback_snapshot_name and confirm_rollback=yes to roll back."
 
     - name: Revert the VM to the snapshot
-      community.vmware.vmware_guest_snapshot:
+      vmware.vmware.vm_snapshot_revert:
         hostname: "{{ vcenter_hostname }}"
         username: "{{ vcenter_username }}"
         password: "{{ vcenter_password }}"
@@ -28,12 +28,13 @@
         datacenter: "{{ vcenter_datacenter }}"
         folder: "{{ vcenter_folder }}"
         name: "{{ vm_name | default(inventory_hostname) }}"
-        state: revert
         snapshot_name: "{{ rollback_snapshot_name }}"
+        suppress_power_on: false
       delegate_to: localhost
 
+    # Snapshots taken while the VM was off revert to a powered-off VM
     - name: Make sure the VM is powered on after the revert
-      community.vmware.vmware_guest_powerstate:
+      vmware.vmware.vm_powerstate:
         hostname: "{{ vcenter_hostname }}"
         username: "{{ vcenter_username }}"
         password: "{{ vcenter_password }}"
