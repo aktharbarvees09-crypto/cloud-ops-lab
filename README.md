@@ -53,6 +53,10 @@ cd 01-observability-stack && ./nginx/gen-certs.sh && docker compose up -d --buil
 # Grafana http://localhost:3000 · Prometheus http://localhost:9090 · app https://localhost:8443
 ```
 
+No Docker on your machine? Run the labs in the browser with GitHub Codespaces (Docker is preinstalled):
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/aktharbarvees09-crypto/cloud-ops-lab)
+
 Each lab's README has the full steps and exercises.
 
 ## Continuous integration

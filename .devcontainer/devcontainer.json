@@ -1,0 +1,15 @@
+{
+  "name": "cloud-ops-lab",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [3000, 9090, 9093, 8443],
+  "portsAttributes": {
+    "3000": { "label": "Grafana" },
+    "9090": { "label": "Prometheus" },
+    "9093": { "label": "Alertmanager" },
+    "8443": { "label": "App via Nginx (HTTPS)", "protocol": "https" }
+  },
+  "postCreateCommand": "docker --version && docker compose version"
+}
