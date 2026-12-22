@@ -51,7 +51,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - (sum(increase(http_requests_total{job=\"app\",path=\"/\",code=~\"5..\"}[$__range])) / sum(increase(http_requests_total{job=\"app\",path=\"/\"}[$__range])))",
+          "expr": "1 - ((sum(increase(http_requests_total{job=\"app\",path=\"/\",code=~\"5..\"}[$__range])) or vector(0)) / sum(increase(http_requests_total{job=\"app\",path=\"/\"}[$__range])))",
           "legendFormat": "availability"
         }
       ],
@@ -113,7 +113,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1 - ((sum(increase(http_requests_total{job=\"app\",path=\"/\",code=~\"5..\"}[$__range])) / sum(increase(http_requests_total{job=\"app\",path=\"/\"}[$__range]))) / 0.005)",
+          "expr": "1 - (((sum(increase(http_requests_total{job=\"app\",path=\"/\",code=~\"5..\"}[$__range])) or vector(0)) / sum(increase(http_requests_total{job=\"app\",path=\"/\"}[$__range]))) / 0.005)",
           "legendFormat": "budget left"
         }
       ],
