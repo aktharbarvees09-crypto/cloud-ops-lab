@@ -50,7 +50,7 @@ jobs:
         run: ruff check .
 
       - name: pytest
-        run: python -m pytest -q 05-ops-scripts/tests
+        run: python -m pytest -q 05-ops-scripts/tests 06-llm-log-summarizer
 
   observability:
     name: Observability stack (config check + smoke test)
