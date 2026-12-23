@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/aktharbarvees09-crypto/cloud-ops-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/aktharbarvees09-crypto/cloud-ops-lab/actions/workflows/ci.yml)
 
-Hands-on cloud operations and DevOps lab: monitoring with SLOs, Kubernetes operations, AWS infrastructure as code, automated Linux patching, ops scripting, LLM-assisted log triage and incident runbooks.
+Hands-on cloud operations and DevOps lab: monitoring with SLOs, Kubernetes operations, AWS infrastructure as code, automated Linux patching, ops scripting, LLM-assisted log triage, GPU monitoring and incident runbooks.
 
 This is a personal lab. It rebuilds, at small scale and with open-source tools, the operational patterns I have used in production. Every lab can be run on a laptop, or for Lab 03 in a low-cost AWS account, and comes with **break-it / fix-it exercises** and matching runbooks. No employer or client code or data is included.
 
@@ -16,6 +16,7 @@ This is a personal lab. It rebuilds, at small scale and with open-source tools, 
 | 04 | [Automated patching](04-ansible-patching/) | Rolling OS patching with pre-checks, vSphere snapshots, reboot handling, post-patch validation, rollback, compliance report, SSH/sudo hardening | Ansible, dnf / apt / zypper, VMware vSphere |
 | 05 | [Ops scripts](05-ops-scripts/) | Host health checks with monitoring-style exit codes; SHA-256 backup and migration verification | Bash, Python, pytest |
 | 06 | [LLM log summarizer](06-llm-log-summarizer/) | Short incident summaries from raw logs: secret, IP and email redaction before anything is sent, validated JSON output, alert-friendly exit codes | Python, Ollama / OpenAI-compatible API, pytest |
+| 07 | [GPU monitoring](07-gpu-monitoring/) | NVIDIA GPU health check with Nagios-style exit codes, Prometheus exporter, 8 tested alerts (driver failure, lost GPU, ECC errors, temperature, memory, idle cost), Grafana dashboard, runbook | Python, nvidia-smi, Prometheus, promtool, Grafana |
 | – | [Runbooks](runbooks/) | Disk full, service down, error-budget burn, SLO policy, blameless post-incident review | Markdown |
 
 ## How the pieces fit
@@ -67,8 +68,9 @@ Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 | Job | Checks |
 |---|---|
 | Lint | `yamllint` on all YAML, `shellcheck` on all shell scripts |
-| Python | `ruff` and `pytest` for the ops scripts and the log summarizer (the model is mocked, so no API key is needed) |
+| Python | `ruff` and `pytest` for the ops scripts, the log summarizer (the model is mocked, so no API key is needed) and the GPU check |
 | Observability | `promtool` on the Prometheus config and rules, `amtool` on Alertmanager. Then it starts the whole stack and smoke-tests it: HTTPS through Nginx, the HTTP→HTTPS redirect, `/metrics` hidden, all Prometheus targets up |
+| GPU monitoring | `promtool` unit tests for every GPU alert, then the exporter with a fake GPU, Prometheus and Grafana are started and checked: GPU metrics scraped, all 8 alerts loaded |
 | Kubernetes | `kubeconform` schema validation, then a real deploy to a 3-node kind cluster under the *restricted* Pod Security Standard, with a rollout check and a request to the Service |
 | Terraform | `terraform fmt -check`, `init`, `validate` |
 | Ansible | `--syntax-check` and `ansible-lint` on every playbook |
@@ -85,6 +87,7 @@ The workflow follows current GitHub Actions security practice: read-only `permis
 ├── 04-ansible-patching/      patch.yml, rollback.yml, harden.yml, tasks/, inventory/
 ├── 05-ops-scripts/           healthcheck.sh, verify_backup.py, tests/
 ├── 06-llm-log-summarizer/    log_summarizer.py, test_log_summarizer.py
+├── 07-gpu-monitoring/        gpu_check.py, prometheus (rules + tests), grafana, tests/
 ├── runbooks/                 incident runbooks, SLO policy, post-incident template
 └── .github/workflows/ci.yml  CI pipeline
 ```

@@ -1,0 +1,88 @@
+---
+# Alerts on the metrics from gpu_check.py --serve.
+# Thresholds match the check mode defaults (80C / 90C, memory 95%).
+groups:
+  - name: gpu-availability
+    rules:
+      - alert: GpuExporterDown
+        expr: up{job="gpu"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU exporter on {{ $labels.instance }} cannot be scraped"
+          description: "Prometheus cannot reach gpu_check.py --serve on {{ $labels.instance }}, so GPU health is unknown."
+          runbook: "runbooks/gpu-unhealthy.md"
+
+      - alert: GpuQueryFailing
+        expr: gpu_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "nvidia-smi is failing on {{ $labels.instance }}"
+          description: "nvidia-smi does not answer: the driver may have crashed or not be loaded, the GPU may be hung, or a driver update needs a reboot."
+          runbook: "runbooks/gpu-unhealthy.md"
+
+      - alert: GpuMissing
+        expr: gpu_count < gpu_expected_count
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} sees fewer GPUs than expected"
+          description: "Only {{ $value }} GPU(s) visible. A GPU may have fallen off the bus (check the kernel log for Xid 79)."
+          runbook: "runbooks/gpu-unhealthy.md"
+
+  - name: gpu-health
+    rules:
+      - alert: GpuTemperatureHigh
+        expr: gpu_temperature_celsius >= 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.instance }} is running hot"
+          description: "{{ $labels.name }} has been at or above 80C for 5 minutes (now {{ $value }}C). Expect thermal throttling: check fans, airflow and load."
+          runbook: "runbooks/gpu-unhealthy.md"
+
+      - alert: GpuTemperatureCritical
+        expr: gpu_temperature_celsius >= 90
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.instance }} is overheating"
+          description: "{{ $labels.name }} is at {{ $value }}C. The driver will throttle hard and may shut the GPU down to protect it."
+          runbook: "runbooks/gpu-unhealthy.md"
+
+      - alert: GpuMemoryNearlyFull
+        expr: gpu_memory_used_bytes / gpu_memory_total_bytes >= 0.95
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU {{ $labels.gpu }} memory nearly full on {{ $labels.instance }}"
+          description: "{{ $value | humanizePercentage }} of GPU memory has been in use for 10 minutes. New jobs may fail with out-of-memory errors."
+          runbook: "runbooks/gpu-unhealthy.md"
+
+      - alert: GpuEccUncorrectedErrors
+        expr: gpu_ecc_uncorrected_errors > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Uncorrected ECC errors on GPU {{ $labels.gpu }} ({{ $labels.instance }})"
+          description: "{{ $value }} uncorrected ECC error(s) since the driver loaded. Results from this GPU may be corrupt: drain it and follow the runbook."
+          runbook: "runbooks/gpu-unhealthy.md"
+
+  - name: gpu-cost
+    rules:
+      - alert: GpuIdle
+        expr: avg_over_time(gpu_utilization_ratio[1h]) < 0.05
+        for: 1h
+        labels:
+          severity: info
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.instance }} has been mostly idle for over an hour"
+          description: "Average utilisation is below 5%. If this is a paid cloud GPU, consider scaling it down."
+          runbook: "runbooks/gpu-unhealthy.md"

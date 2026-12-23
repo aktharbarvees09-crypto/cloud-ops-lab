@@ -1,0 +1,186 @@
+---
+# Unit tests for the GPU alerts: promtool test rules prometheus/tests/gpu-alerts.test.yml
+# Each test feeds synthetic series and checks which alerts are pending or firing.
+rule_files:
+  - ../rules/gpu-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: hot GPU warns after 5 minutes, but is not critical below 90C
+    interval: 1m
+    input_series:
+      - series: 'gpu_temperature_celsius{job="gpu",instance="gpu-host:9835",gpu="0",name="NVIDIA A100",uuid="GPU-aaaa"}'
+        values: "70 85x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: GpuTemperatureHigh
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: GpuTemperatureHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: gpu
+              instance: gpu-host:9835
+              gpu: "0"
+              name: NVIDIA A100
+              uuid: GPU-aaaa
+            exp_annotations:
+              summary: "GPU 0 on gpu-host:9835 is running hot"
+              description: "NVIDIA A100 has been at or above 80C for 5 minutes (now 85C). Expect thermal throttling: check fans, airflow and load."
+              runbook: "runbooks/gpu-unhealthy.md"
+      - eval_time: 7m
+        alertname: GpuTemperatureCritical
+        exp_alerts: []
+
+  - name: overheating GPU pages after 2 minutes
+    interval: 1m
+    input_series:
+      - series: 'gpu_temperature_celsius{job="gpu",instance="gpu-host:9835",gpu="1",name="NVIDIA A100",uuid="GPU-bbbb"}'
+        values: "95x5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: GpuTemperatureCritical
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: gpu
+              instance: gpu-host:9835
+              gpu: "1"
+              name: NVIDIA A100
+              uuid: GPU-bbbb
+            exp_annotations:
+              summary: "GPU 1 on gpu-host:9835 is overheating"
+              description: "NVIDIA A100 is at 95C. The driver will throttle hard and may shut the GPU down to protect it."
+              runbook: "runbooks/gpu-unhealthy.md"
+
+  - name: nvidia-smi failing pages after 2 minutes
+    interval: 1m
+    input_series:
+      - series: 'gpu_up{job="gpu",instance="gpu-host:9835"}'
+        values: "1 1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: GpuQueryFailing
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: GpuQueryFailing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: gpu
+              instance: gpu-host:9835
+            exp_annotations:
+              summary: "nvidia-smi is failing on gpu-host:9835"
+              description: "nvidia-smi does not answer: the driver may have crashed or not be loaded, the GPU may be hung, or a driver update needs a reboot."
+              runbook: "runbooks/gpu-unhealthy.md"
+
+  - name: a GPU drops off the bus
+    interval: 1m
+    input_series:
+      - series: 'gpu_count{job="gpu",instance="gpu-host:9835"}'
+        values: "2 2 1 1 1"
+      - series: 'gpu_expected_count{job="gpu",instance="gpu-host:9835"}'
+        values: "2x4"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: GpuMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: gpu
+              instance: gpu-host:9835
+            exp_annotations:
+              summary: "gpu-host:9835 sees fewer GPUs than expected"
+              description: "Only 1 GPU(s) visible. A GPU may have fallen off the bus (check the kernel log for Xid 79)."
+              runbook: "runbooks/gpu-unhealthy.md"
+
+  - name: uncorrected ECC errors page at once
+    interval: 1m
+    input_series:
+      - series: 'gpu_ecc_uncorrected_errors{job="gpu",instance="gpu-host:9835",gpu="0",name="NVIDIA A100",uuid="GPU-aaaa"}'
+        values: "0 0 2 2"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: GpuEccUncorrectedErrors
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: GpuEccUncorrectedErrors
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: gpu
+              instance: gpu-host:9835
+              gpu: "0"
+              name: NVIDIA A100
+              uuid: GPU-aaaa
+            exp_annotations:
+              summary: "Uncorrected ECC errors on GPU 0 (gpu-host:9835)"
+              description: "2 uncorrected ECC error(s) since the driver loaded. Results from this GPU may be corrupt: drain it and follow the runbook."
+              runbook: "runbooks/gpu-unhealthy.md"
+
+  - name: GPU memory 97.5% full for 10 minutes
+    interval: 1m
+    input_series:
+      - series: 'gpu_memory_used_bytes{job="gpu",instance="gpu-host:9835",gpu="0",name="NVIDIA A100",uuid="GPU-aaaa"}'
+        values: "83751862272x12"
+      - series: 'gpu_memory_total_bytes{job="gpu",instance="gpu-host:9835",gpu="0",name="NVIDIA A100",uuid="GPU-aaaa"}'
+        values: "85899345920x12"
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: GpuMemoryNearlyFull
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: gpu
+              instance: gpu-host:9835
+              gpu: "0"
+              name: NVIDIA A100
+              uuid: GPU-aaaa
+            exp_annotations:
+              summary: "GPU 0 memory nearly full on gpu-host:9835"
+              description: "97.5% of GPU memory has been in use for 10 minutes. New jobs may fail with out-of-memory errors."
+              runbook: "runbooks/gpu-unhealthy.md"
+
+  - name: exporter unreachable
+    interval: 1m
+    input_series:
+      - series: 'up{job="gpu",instance="gpu-host:9835"}'
+        values: "0x5"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: GpuExporterDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: gpu
+              instance: gpu-host:9835
+            exp_annotations:
+              summary: "GPU exporter on gpu-host:9835 cannot be scraped"
+              description: "Prometheus cannot reach gpu_check.py --serve on gpu-host:9835, so GPU health is unknown."
+              runbook: "runbooks/gpu-unhealthy.md"
+
+  - name: idle GPU is flagged for cost after an hour
+    interval: 1m
+    input_series:
+      - series: 'gpu_utilization_ratio{job="gpu",instance="gpu-host:9835",gpu="0",name="NVIDIA A100",uuid="GPU-aaaa"}'
+        values: "0.01x130"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: GpuIdle
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: GpuIdle
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              job: gpu
+              instance: gpu-host:9835
+              gpu: "0"
+              name: NVIDIA A100
+              uuid: GPU-aaaa
+            exp_annotations:
+              summary: "GPU 0 on gpu-host:9835 has been mostly idle for over an hour"
+              description: "Average utilisation is below 5%. If this is a paid cloud GPU, consider scaling it down."
+              runbook: "runbooks/gpu-unhealthy.md"

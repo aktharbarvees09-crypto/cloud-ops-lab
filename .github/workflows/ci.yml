@@ -50,7 +50,7 @@ jobs:
         run: ruff check .
 
       - name: pytest
-        run: python -m pytest -q 05-ops-scripts/tests 06-llm-log-summarizer
+        run: python -m pytest -q 05-ops-scripts/tests 06-llm-log-summarizer 07-gpu-monitoring/tests
 
   observability:
     name: Observability stack (config check + smoke test)
@@ -104,6 +104,63 @@ jobs:
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --tail=80
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  gpu-monitoring:
+    name: GPU monitoring (alert tests + stack smoke test with a fake GPU)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 07-gpu-monitoring
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the Prometheus config and unit-test the alert rules
+        run: |
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint promtool \
+            prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint promtool \
+            prom/prometheus:v2.55.1 test rules /etc/prometheus/tests/gpu-alerts.test.yml
+
+      - name: Validate the Grafana dashboard JSON
+        run: python3 -m json.tool grafana/dashboards/gpu-monitoring.json > /dev/null
+
+      - name: Start the exporter with a fake GPU
+        run: |
+          python3 gpu_check.py --serve 9835 --listen 0.0.0.0 --expect-gpus 1 \
+            --nvidia-smi tests/fake_nvidia_smi.py > /tmp/exporter.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs localhost:9835/metrics > /dev/null && break; sleep 1; done
+          curl -fs localhost:9835/metrics | grep '^gpu_temperature_celsius{gpu="0"'
+
+      - name: Start Prometheus and Grafana
+        run: |
+          docker compose config --quiet
+          docker compose up -d
+
+      - name: Smoke test - Prometheus scrapes the GPU and loads every alert
+        run: |
+          for i in $(seq 1 40); do
+            temp=$(curl -s 'localhost:9091/api/v1/query?query=gpu_temperature_celsius' | jq -r '.data.result[0].value[1] // empty')
+            if [ "$temp" = "46" ]; then echo "Prometheus sees GPU 0 at ${temp}C"; break; fi
+            sleep 3
+          done
+          if [ "$temp" != "46" ]; then
+            curl -s localhost:9091/api/v1/targets | jq '.data.activeTargets[] | {health, lastError}'
+            exit 1
+          fi
+          rules=$(curl -s localhost:9091/api/v1/rules | jq '[.data.groups[].rules[]] | length')
+          echo "Alert rules loaded: $rules"
+          test "$rules" -eq 8
+          for i in $(seq 1 30); do curl -fs localhost:3001/api/health && break; sleep 2; done
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          cat /tmp/exporter.log
+          docker compose logs --tail=80
 
       - name: Stop the stack
         if: always()

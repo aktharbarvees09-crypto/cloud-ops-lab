@@ -1,0 +1,14 @@
+---
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - rules/*.yml
+
+scrape_configs:
+  # gpu_check.py --serve 9835 --listen 0.0.0.0, running on the GPU host itself.
+  # host.docker.internal reaches the host from the Prometheus container.
+  - job_name: gpu
+    static_configs:
+      - targets: ["host.docker.internal:9835"]

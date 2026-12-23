@@ -5,4 +5,4 @@ target-version = "py311"
 select = ["E", "F", "W", "I", "B", "UP", "PLW", "RUF100"]
 
 [lint.isort]
-known-first-party = ["verify_backup", "log_summarizer"]
+known-first-party = ["verify_backup", "log_summarizer", "gpu_check"]
