@@ -32,7 +32,7 @@ python3 gpu_check.py --json
 
 ```
 GPU OK - 1 GPU(s) checked
-OK GPU 0 NVIDIA GeForce RTX 3060 Laptop GPU: 46C, util 3%, mem 210/6144 MiB, power 12.5W, driver 566.36
+OK GPU 0 NVIDIA GeForce RTX 3070 Laptop GPU: 65C, util 2%, mem 1046/8192 MiB, power 26.6W, driver 610.60
 ```
 
 | Exit code | Meaning |
@@ -102,6 +102,12 @@ Start the exporter against the fake GPU, then `docker compose up -d` and open Pr
 | Exporter stopped | stop the exporter with Ctrl+C | `GpuExporterDown` after 2 minutes |
 
 On a real GPU, put it under load (for example the model from [Lab 06](../06-llm-log-summarizer/)) and watch utilisation, memory and temperature rise on the dashboard.
+
+## Tested
+
+- **Real GPU:** check mode on my laptop (Windows, PowerShell 5.1, NVIDIA GeForce RTX 3070 Laptop GPU, driver 610.60). It reported 65 °C, 2% utilisation, 1046 of 8192 MiB memory and 26.6 W, matching Task Manager, and exited 0. ECC is not available on this card, so it was skipped as `n/a`.
+- **Monitoring stack:** in a GitHub Codespace, which has no GPU, using the fake `nvidia-smi`. Prometheus scraped the exporter, and with the GPU set to 95 °C, `GpuTemperatureCritical` went from pending to firing after 2 minutes while the healthy-GPU alerts stayed inactive.
+- **No GPU:** the check returned UNKNOWN with exit code 3 (`nvidia-smi not found`).
 
 ## Tests
 
