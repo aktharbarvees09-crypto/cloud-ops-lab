@@ -12,6 +12,10 @@ Env vars:
   LLM_BASE_URL  default http://localhost:11434/v1  (Ollama)
   LLM_MODEL     default llama3.2
   LLM_API_KEY   optional (needed for hosted providers)
+  LLM_TIMEOUT   seconds to wait for the model, default 120
+
+Exit codes: 0 = low/medium, 2 = high/critical, 1 = model unreachable,
+too slow, or returned output that failed validation.
 """
 import argparse
 import json
@@ -64,7 +68,9 @@ def call_llm(logs: str) -> str:
     key = os.getenv("LLM_API_KEY")
     if key:
         req.add_header("Authorization", f"Bearer {key}")
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    # CPU-only machines can need several minutes for larger models.
+    timeout = float(os.getenv("LLM_TIMEOUT", "120"))
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.load(resp)["choices"][0]["message"]["content"]
 
 
@@ -88,7 +94,15 @@ def main() -> int:
     ap.add_argument("--tail", type=int, default=200)
     args = ap.parse_args()
     logs = redact(read_logs(args.path, args.tail))
-    result = parse_result(call_llm(logs))
+    try:
+        result = parse_result(call_llm(logs))
+    except OSError as exc:  # connection refused, DNS failure, timeout
+        print(f"error: model request failed ({exc}). Is the model running? "
+              "On slow machines raise LLM_TIMEOUT or use a smaller model.", file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(f"error: model output failed validation: {exc}", file=sys.stderr)
+        return 1
     print(json.dumps(result, indent=2))
     return 2 if result["severity"] in {"high", "critical"} else 0
 

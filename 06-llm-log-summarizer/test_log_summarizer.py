@@ -1,3 +1,4 @@
+import io
 import json
 
 import pytest
@@ -39,3 +40,29 @@ def test_main_end_to_end_with_mocked_llm(tmp_path, monkeypatch, capsys):
     assert ls.main() == 2
     assert "abc" not in sent["logs"]
     assert "Disk full" in capsys.readouterr().out
+
+
+def test_llm_timeout_is_configurable(monkeypatch):
+    seen = {}
+
+    def fake_urlopen(req, timeout):
+        seen["timeout"] = timeout
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode())
+
+    monkeypatch.setattr(ls.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setenv("LLM_TIMEOUT", "600")
+    assert ls.call_llm("logs") == "ok"
+    assert seen["timeout"] == 600
+
+
+def test_main_reports_slow_model_instead_of_crashing(tmp_path, monkeypatch, capsys):
+    log = tmp_path / "app.log"
+    log.write_text("ERROR upstream timed out\n")
+
+    def slow_llm(logs):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(ls, "call_llm", slow_llm)
+    monkeypatch.setattr("sys.argv", ["x", str(log)])
+    assert ls.main() == 1
+    assert "LLM_TIMEOUT" in capsys.readouterr().err
