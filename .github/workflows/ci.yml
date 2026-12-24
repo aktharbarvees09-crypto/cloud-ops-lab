@@ -50,7 +50,7 @@ jobs:
         run: ruff check .
 
       - name: pytest
-        run: python -m pytest -q 05-ops-scripts/tests 06-llm-log-summarizer 07-gpu-monitoring/tests
+        run: python -m pytest -q 05-ops-scripts/tests 06-llm-log-summarizer 07-gpu-monitoring/tests 08-zabbix-monitoring/tests
 
   observability:
     name: Observability stack (config check + smoke test)
@@ -161,6 +161,52 @@ jobs:
         run: |
           cat /tmp/exporter.log
           docker compose logs --tail=80
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  zabbix:
+    name: Zabbix (stack, API setup, alert fires and clears)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 08-zabbix-monitoring
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start Zabbix server, frontend, agent and PostgreSQL
+        run: |
+          docker compose config --quiet
+          docker compose up -d
+
+      - name: Wait for the Zabbix API
+        run: python3 zabbix_lab.py --timeout 300 wait-api
+
+      - name: Create the host, item and trigger through the API (twice, to prove it is idempotent)
+        run: |
+          python3 zabbix_lab.py setup
+          python3 zabbix_lab.py setup | tee /tmp/second-run.txt
+          grep -q "everything already exists" /tmp/second-run.txt
+
+      - name: The server collects data from the agent
+        run: python3 zabbix_lab.py --timeout 240 wait-data --key agent.ping
+
+      - name: The alert fires on a failed health check and clears on recovery
+        run: |
+          python3 zabbix_lab.py trigger-state
+          python3 zabbix_lab.py --timeout 60 push 0
+          rc=0; python3 zabbix_lab.py --timeout 60 trigger-state --expect problem || rc=$?
+          test "$rc" -eq 2
+          rc=0; python3 zabbix_lab.py problems | tee /tmp/problems.txt || rc=$?
+          test "$rc" -eq 2
+          grep -q "HIGH .*Application health check failing on web-01" /tmp/problems.txt
+          python3 zabbix_lab.py --timeout 60 push 1
+          python3 zabbix_lab.py --timeout 60 trigger-state --expect ok
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
 
       - name: Stop the stack
         if: always()

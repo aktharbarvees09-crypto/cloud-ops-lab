@@ -17,6 +17,7 @@ This is a personal lab. It rebuilds, at small scale and with open-source tools, 
 | 05 | [Ops scripts](05-ops-scripts/) | Host health checks with monitoring-style exit codes; SHA-256 backup and migration verification | Bash, Python, pytest |
 | 06 | [LLM log summarizer](06-llm-log-summarizer/) | Short incident summaries from raw logs: secret, IP and email redaction before anything is sent, validated JSON output, alert-friendly exit codes | Python, Ollama / OpenAI-compatible API, pytest |
 | 07 | [GPU monitoring](07-gpu-monitoring/) | NVIDIA GPU health check with Nagios-style exit codes, Prometheus exporter, 8 tested alerts (driver failure, lost GPU, ECC errors, temperature, memory, idle cost), Grafana dashboard, runbook | Python, nvidia-smi, Prometheus, promtool, Grafana |
+| 08 | [Zabbix monitoring](08-zabbix-monitoring/) | Zabbix 7.0 LTS set up through its API: Linux agent template, application health trapper item, High-severity trigger proven to fire and clear in CI | Zabbix, PostgreSQL, Python, Docker Compose |
 | – | [Runbooks](runbooks/) | Disk full, service down, error-budget burn, SLO policy, blameless post-incident review | Markdown |
 
 ## Related projects
