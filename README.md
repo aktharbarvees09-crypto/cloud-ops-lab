@@ -19,6 +19,17 @@ This is a personal lab. It rebuilds, at small scale and with open-source tools, 
 | 07 | [GPU monitoring](07-gpu-monitoring/) | NVIDIA GPU health check with Nagios-style exit codes, Prometheus exporter, 8 tested alerts (driver failure, lost GPU, ECC errors, temperature, memory, idle cost), Grafana dashboard, runbook | Python, nvidia-smi, Prometheus, promtool, Grafana |
 | – | [Runbooks](runbooks/) | Disk full, service down, error-budget burn, SLO policy, blameless post-incident review | Markdown |
 
+## Related projects
+
+Each of these is a separate repository with its own CI:
+
+| Project | What it shows | CI |
+|---|---|---|
+| [azure-terraform-lab](https://github.com/aktharbarvees09-crypto/azure-terraform-lab) | Azure infrastructure as code: VNet, Linux VM, backup storage, monitoring and AKS modules, tested with `terraform test` and TFLint | [![CI](https://github.com/aktharbarvees09-crypto/azure-terraform-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/aktharbarvees09-crypto/azure-terraform-lab/actions/workflows/ci.yml) |
+| [helm-argocd-gitops](https://github.com/aktharbarvees09-crypto/helm-argocd-gitops) | GitOps delivery: Helm chart and Argo CD ApplicationSet, staging syncs automatically, production is promoted by hand; CI deploys to a kind cluster | [![CI](https://github.com/aktharbarvees09-crypto/helm-argocd-gitops/actions/workflows/ci.yml/badge.svg)](https://github.com/aktharbarvees09-crypto/helm-argocd-gitops/actions/workflows/ci.yml) |
+| [jenkins-cicd-pipeline](https://github.com/aktharbarvees09-crypto/jenkins-cicd-pipeline) | Jenkins configured as code: 8-stage pipeline with tests, image scan, staging and production deploys, and automatic rollback when the smoke test fails | [![CI](https://github.com/aktharbarvees09-crypto/jenkins-cicd-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/aktharbarvees09-crypto/jenkins-cicd-pipeline/actions/workflows/ci.yml) |
+| [linux-hardening-ansible](https://github.com/aktharbarvees09-crypto/linux-hardening-ansible) | Ansible hardening for Rocky Linux 9 and Ubuntu 24.04 (SSH, sudo, kernel, auditd, firewall, SELinux) with a PASS/FAIL compliance checker | [![CI](https://github.com/aktharbarvees09-crypto/linux-hardening-ansible/actions/workflows/ci.yml/badge.svg)](https://github.com/aktharbarvees09-crypto/linux-hardening-ansible/actions/workflows/ci.yml) |
+
 ## How the pieces fit
 
 ```mermaid
