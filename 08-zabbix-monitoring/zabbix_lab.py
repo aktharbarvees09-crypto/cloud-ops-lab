@@ -43,7 +43,7 @@ class ZabbixError(Exception):
 class ZabbixAPI:
     """A small JSON-RPC 2.0 client for the Zabbix 7.0 API (Bearer-token authentication)."""
 
-    def __init__(self, url: str, timeout: float = 10.0) -> None:
+    def __init__(self, url: str, timeout: float = 60.0) -> None:
         self.url = url
         self.timeout = timeout
         self.token: str | None = None
@@ -192,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default=os.environ.get("ZABBIX_URL", "http://localhost:8080/api_jsonrpc.php"))
     parser.add_argument("--timeout", type=float, default=180, help="seconds to wait in wait-* commands")
+    parser.add_argument("--api-timeout", type=float, default=float(os.environ.get("ZABBIX_API_TIMEOUT", "60")),
+                        help="seconds to wait for one API answer (creating a host from a template can be slow)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("wait-api")
     sub.add_parser("setup")
@@ -204,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("problems")
     args = parser.parse_args(argv)
 
-    api = ZabbixAPI(args.url)
+    api = ZabbixAPI(args.url, timeout=args.api_timeout)
     try:
         if args.command == "wait-api":
             version = wait_for(lambda: api.call("apiinfo.version", auth=False), args.timeout, what="the Zabbix API")
@@ -214,7 +216,9 @@ def main(argv: list[str] | None = None) -> int:
         api.login(os.environ.get("ZABBIX_USER", "Admin"), os.environ.get("ZABBIX_PASSWORD", "zabbix"))
 
         if args.command == "setup":
-            created = setup(api)
+            # setup() only creates what is missing, so retrying after a slow or failed call is safe
+            created: list[str] = []
+            wait_for(lambda: created.extend(setup(api)) or True, args.timeout, what="the setup to finish")
             print("OK - created: " + ", ".join(created) if created else "OK - everything already exists")
         elif args.command == "wait-data":
             clock = wait_for(lambda: item_last_clock(api, args.key), args.timeout, what=f"the first {args.key} value")
