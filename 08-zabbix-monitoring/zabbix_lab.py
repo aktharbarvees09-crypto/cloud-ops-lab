@@ -29,6 +29,10 @@ HOST = "web-01"
 HOST_DNS = "zabbix-agent"  # the agent container's name on the Compose network
 GROUP = "Lab servers"
 TEMPLATE = "Linux by Zabbix agent"
+# Linking the template copies hundreds of items, triggers and discovery rules in one database
+# transaction. On a small CI machine this took about 3 minutes. The request is sent once and given
+# plenty of time: sending it again while the first is still running makes both collide in the database.
+HOST_CREATE_TIMEOUT = 600.0
 ITEM_KEY = "app.health"
 TRIGGER = "Application health check failing on {HOST.NAME}"
 SEVERITY = {0: "NOT CLASSIFIED", 1: "INFO", 2: "WARNING", 3: "AVERAGE", 4: "HIGH", 5: "DISASTER"}
@@ -49,7 +53,7 @@ class ZabbixAPI:
         self.token: str | None = None
         self._id = 0
 
-    def call(self, method: str, params: Any = None, auth: bool = True) -> Any:
+    def call(self, method: str, params: Any = None, auth: bool = True, timeout: float | None = None) -> Any:
         self._id += 1
         body = json.dumps({"jsonrpc": "2.0", "method": method, "params": params or {}, "id": self._id}).encode()
         headers = {"Content-Type": "application/json-rpc"}
@@ -57,7 +61,7 @@ class ZabbixAPI:
             headers["Authorization"] = f"Bearer {self.token}"
         request = urllib.request.Request(self.url, data=body, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with urllib.request.urlopen(request, timeout=timeout or self.timeout) as response:
                 reply = json.load(response)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             raise ZabbixError(f"{method}: no valid answer from {self.url} ({exc})") from exc
@@ -118,7 +122,7 @@ def setup(api: ZabbixAPI) -> list[str]:
             "templates": [{"templateid": templates[0]["templateid"]}],
             # type 1 = Zabbix agent (passive checks: the server polls the agent on port 10050)
             "interfaces": [{"type": 1, "main": 1, "useip": 0, "ip": "", "dns": HOST_DNS, "port": "10050"}],
-        })["hostids"][0]
+        }, timeout=HOST_CREATE_TIMEOUT)["hostids"][0]
         created.append(f"host '{HOST}' linked to '{TEMPLATE}'")
 
     items = api.call("item.get", {"output": ["itemid"], "hostids": [hid], "filter": {"key_": ITEM_KEY}})
@@ -216,9 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         api.login(os.environ.get("ZABBIX_USER", "Admin"), os.environ.get("ZABBIX_PASSWORD", "zabbix"))
 
         if args.command == "setup":
-            # setup() only creates what is missing, so retrying after a slow or failed call is safe
-            created: list[str] = []
-            wait_for(lambda: created.extend(setup(api)) or True, args.timeout, what="the setup to finish")
+            created = setup(api)
             print("OK - created: " + ", ".join(created) if created else "OK - everything already exists")
         elif args.command == "wait-data":
             clock = wait_for(lambda: item_last_clock(api, args.key), args.timeout, what=f"the first {args.key} value")

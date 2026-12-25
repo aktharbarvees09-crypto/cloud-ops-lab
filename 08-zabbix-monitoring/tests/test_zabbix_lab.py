@@ -18,7 +18,7 @@ class FakeZabbix:
         self.problem_rows = []
         self.push_errors = []
 
-    def call(self, method, params=None, auth=True):
+    def call(self, method, params=None, auth=True, timeout=None):
         self.calls.append(method)
         p = params or {}
         if method == "hostgroup.get":
@@ -32,6 +32,8 @@ class FakeZabbix:
             return [{"hostid": self.hosts[n]} for n in p["filter"]["host"] if n in self.hosts]
         if method == "host.create":
             assert p["interfaces"][0]["port"] == "10050"
+            # linking the template is slow: one long wait, so the request is never sent twice
+            assert timeout == zl.HOST_CREATE_TIMEOUT
             self.hosts[p["host"]] = "30"
             return {"hostids": ["30"]}
         if method == "item.get":
