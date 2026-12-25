@@ -198,7 +198,8 @@ jobs:
           python3 zabbix_lab.py --timeout 60 push 0
           rc=0; python3 zabbix_lab.py --timeout 60 trigger-state --expect problem || rc=$?
           test "$rc" -eq 2
-          rc=0; python3 zabbix_lab.py problems | tee /tmp/problems.txt || rc=$?
+          rc=0; python3 zabbix_lab.py problems > /tmp/problems.txt || rc=$?
+          cat /tmp/problems.txt
           test "$rc" -eq 2
           grep -q "HIGH .*Application health check failing on web-01" /tmp/problems.txt
           python3 zabbix_lab.py --timeout 60 push 1
