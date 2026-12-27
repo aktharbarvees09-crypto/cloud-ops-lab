@@ -84,3 +84,4 @@ Copy the backups off the server (another region, or object storage with versioni
 ## CI
 
 GitHub Actions runs `tests/dr_test.sh` against a PostgreSQL 18 service container on every commit, so each row of the table above is checked automatically.
+My notes: I ran the restore drill. A backup only counts once it has been restored and checked.
