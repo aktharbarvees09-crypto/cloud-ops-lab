@@ -71,7 +71,14 @@ if [[ $name == *.enc ]]; then
   echo "PASS  decrypted"
 fi
 
-# 3. Restore into the target and time it
+# 3. A dump cannot go into an older PostgreSQL major version (newer pg_dump writes settings the old server rejects)
+dumped_by=$(pg_restore -l "$dump" 2> /dev/null | sed -n 's/^; *Dumped by pg_dump version: \([0-9]*\).*/\1/p')
+server=$(( $(psql -X -At -d postgres -c "SHOW server_version_num") / 10000 ))
+if [ -n "$dumped_by" ] && [ "$dumped_by" -gt "$server" ]; then
+  fail "backup made by pg_dump $dumped_by, server is PostgreSQL $server: restore into PostgreSQL $dumped_by or newer, or back up with pg_dump $server"
+fi
+
+# 4. Restore into the target and time it
 started=$(date +%s)
 exists=$(psql -X -At -d postgres -c "SELECT count(*) FROM pg_database WHERE datname = '$target'")
 if [ "$exists" = 1 ]; then
@@ -87,7 +94,7 @@ pg_restore --exit-on-error --no-owner -j 2 -d "$target" "$dump" 2> "$work/restor
 rto=$(( $(date +%s) - started ))
 echo "PASS  restored in ${rto}s"
 
-# 4. Every table has the same rows as at backup time
+# 5. Every table has the same rows as at backup time
 psql -X -q -A -t -F '|' -v ON_ERROR_STOP=1 -d "$target" -f "$here/manifest.sql" > "$work/restored.manifest"
 if ! diff -u "$manifest" "$work/restored.manifest" > "$work/manifest.diff"; then
   cat "$work/manifest.diff"
@@ -97,7 +104,7 @@ tables=$(wc -l < "$manifest")
 rows=$(awk -F'|' '{s += $2} END {print s + 0}' "$manifest")
 echo "PASS  $tables tables and $rows rows match the manifest (row counts and content checksums)"
 
-# 5. Recovery point and recovery time against the targets
+# 6. Recovery point and recovery time against the targets
 taken=$(date -u -d "$(sed -E 's/.*-([0-9]{8})T([0-9]{2})([0-9]{2})([0-9]{2})Z$/\1 \2:\3:\4/' <<< "$stem")" +%s)
 rpo_h=$(( ($(date +%s) - taken) / 3600 ))
 status=0

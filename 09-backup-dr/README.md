@@ -78,8 +78,9 @@ Copy the backups off the server (another region, or object storage with versioni
 ## Limits
 
 - Logical backups (`pg_dump`) suit small and medium databases. Large databases with tight RPO need physical backups and WAL archiving (`pg_basebackup`, pgBackRest) for point-in-time recovery.
+- Use `pg_dump` and `pg_restore` from the same major version as the server. A dump made by a newer `pg_dump` cannot be restored into an older server (CI found this: a PostgreSQL 18 dump fails on a 16 server with `unrecognized configuration parameter "transaction_timeout"`). `restore_drill.sh` checks this first and says so.
 - The manifest reads every row, so on very large tables run the drill on a replica or a restored copy, not on the primary.
 
 ## CI
 
-GitHub Actions runs `tests/dr_test.sh` against a PostgreSQL 16 service container on every commit, so each row of the table above is checked automatically.
+GitHub Actions runs `tests/dr_test.sh` against a PostgreSQL 18 service container on every commit, so each row of the table above is checked automatically.
