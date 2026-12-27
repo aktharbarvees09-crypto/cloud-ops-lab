@@ -32,7 +32,8 @@ jobs:
             01-observability-stack/nginx/gen-certs.sh \
             03-terraform-aws/modules/web/user_data.sh \
             05-ops-scripts/healthcheck.sh \
-            09-backup-dr/*.sh 09-backup-dr/tests/*.sh
+            09-backup-dr/*.sh 09-backup-dr/tests/*.sh \
+            10-linux-storage/*.sh 10-linux-storage/tests/*.sh
 
   python:
     name: Python tests
@@ -247,6 +248,29 @@ jobs:
       - name: Disaster recovery test
         run: tests/dr_test.sh
 
+  storage:
+    name: Linux storage (LVM growth and rollback, NFS, iSCSI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install storage tools and load kernel modules
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q lvm2 xfsprogs nfs-kernel-server nfs-common tgt open-iscsi
+          sudo modprobe -a dm_snapshot nfsd iscsi_tcp
+          sudo systemctl start nfs-kernel-server tgt iscsid
+
+      - name: Versions
+        run: |
+          uname -r
+          sudo lvm version | head -n 1
+          tgtd --version 2>&1 | head -n 1 || true
+          iscsiadm --version
+
+      - name: Storage test
+        run: sudo 10-linux-storage/tests/storage_test.sh
+
   kubernetes:
     name: Kubernetes manifests (deploy to kind)
     runs-on: ubuntu-latest
@@ -330,12 +354,15 @@ jobs:
 
       - name: Install collections
         run: |
-          # Galaxy is sometimes briefly unavailable (HTTP 503): try three times before failing
+          # Galaxy is sometimes unavailable (HTTP 503): retry, then fall back to the collections' own GitHub repositories
           for attempt in 1 2 3; do
             ansible-galaxy collection install -r requirements.yml && exit 0
-            echo "attempt $attempt failed, retrying in 30s"; sleep 30
+            echo "attempt $attempt failed, retrying in 20s"; sleep 20
           done
-          exit 1
+          echo "Galaxy unavailable: installing the same collections from GitHub"
+          ansible-galaxy collection install \
+            git+https://github.com/ansible-collections/community.general.git \
+            git+https://github.com/ansible-collections/vmware.vmware.git
 
       - name: Syntax check
         run: |
@@ -344,4 +371,5 @@ jobs:
           done
 
       - name: ansible-lint
-        run: ansible-lint patch.yml harden.yml rollback.yml
+        # --offline: use the collections installed above instead of contacting Galaxy again
+        run: ansible-lint --offline patch.yml harden.yml rollback.yml

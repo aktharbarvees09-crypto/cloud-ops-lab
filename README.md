@@ -19,6 +19,7 @@ This is a personal lab. It rebuilds, at small scale and with open-source tools, 
 | 07 | [GPU monitoring](07-gpu-monitoring/) | NVIDIA GPU health check with Nagios-style exit codes, Prometheus exporter, 8 tested alerts (driver failure, lost GPU, ECC errors, temperature, memory, idle cost), Grafana dashboard, runbook | Python, nvidia-smi, Prometheus, promtool, Grafana |
 | 08 | [Zabbix monitoring](08-zabbix-monitoring/) | Zabbix 7.0 LTS set up through its API: Linux agent template, application health trapper item, High-severity trigger proven to fire and clear in CI | Zabbix, PostgreSQL, Python, Docker Compose |
 | 09 | [Backup and DR](09-backup-dr/) | Consistent PostgreSQL backups with checksum, data manifest and AES-256 encryption; restore drills that verify every row and measure RTO/RPO; disaster recovery and damaged-backup tests | PostgreSQL, Bash, OpenSSL |
+| 10 | [Linux storage](10-linux-storage/) | LVM volume groups from spare disks, online growth of XFS and ext4 while an application writes, snapshot before a change and rollback, NFS with root_squash, iSCSI with CHAP, storage health check with alert exit codes | LVM, XFS, ext4, NFS, iSCSI (tgt, open-iscsi), Bash |
 | – | [Runbooks](runbooks/) | Disk full, service down, error-budget burn, SLO policy, blameless post-incident review | Markdown |
 
 ## Related projects
