@@ -1,3 +1,4 @@
+---
 filebeat.inputs:
   - type: filestream
     id: nginx-access
