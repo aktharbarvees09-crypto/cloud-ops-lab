@@ -46,15 +46,17 @@ wait_until() {  # description, timeout seconds, command...
   echo "  ok: $desc after $(( $(date +%s) - start ))s"
 }
 at_least() { [ "$(count "$1" "$2")" -ge "$3" ]; }
+setup_done() { [ "$(docker compose ps -a setup --format '{{.State}} {{.ExitCode}}')" = "exited 0" ]; }
+logstash_ready() { grep -q '"main"' <<< "$(curl -fs localhost:9600/_node/pipelines)"; }
+kibana_ready() { grep -q '"level":"available"' <<< "$(curl -fs -u "elastic:$ELASTIC_PASSWORD" localhost:5601/api/status)"; }
 
 step "Start Elasticsearch, Logstash, Kibana, Filebeat and Nginx"
 docker compose up -d --quiet-pull
 wait_until "Elasticsearch is healthy" 180 es /_cluster/health?wait_for_status=yellow
-wait_until "setup finished (users, templates, retention policy)" 120 \
-  bash -c '[ "$(docker compose ps -a setup --format "{{.State}} {{.ExitCode}}")" = "exited 0" ]'
+wait_until "setup finished (users, templates, retention policy)" 120 setup_done
 docker compose logs setup | sed -n 's/^setup-[0-9]* *| /    /p' | tail -n 3
-wait_until "Logstash pipeline is running" 180 bash -c 'curl -fs localhost:9600/_node/pipelines | grep -q "\"main\""'
-wait_until "Kibana is available" 300 bash -c 'curl -fs -u "elastic:$ELASTIC_PASSWORD" localhost:5601/api/status | grep -q "\"level\":\"available\""'
+wait_until "Logstash pipeline is running" 180 logstash_ready
+wait_until "Kibana is available" 300 kibana_ready
 
 step "Dashboard and error-spike alert"
 expect_exit 0 ./kibana_setup.sh

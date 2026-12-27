@@ -20,6 +20,7 @@ This is a personal lab. It rebuilds, at small scale and with open-source tools, 
 | 08 | [Zabbix monitoring](08-zabbix-monitoring/) | Zabbix 7.0 LTS set up through its API: Linux agent template, application health trapper item, High-severity trigger proven to fire and clear in CI | Zabbix, PostgreSQL, Python, Docker Compose |
 | 09 | [Backup and DR](09-backup-dr/) | Consistent PostgreSQL backups with checksum, data manifest and AES-256 encryption; restore drills that verify every row and measure RTO/RPO; disaster recovery and damaged-backup tests | PostgreSQL, Bash, OpenSSL |
 | 10 | [Linux storage](10-linux-storage/) | LVM volume groups from spare disks, online growth of XFS and ext4 while an application writes, snapshot before a change and rollback, NFS with root_squash, iSCSI with CHAP, storage health check with alert exit codes | LVM, XFS, ext4, NFS, iSCSI (tgt, open-iscsi), Bash |
+| 13 | [ELK logging](13-elk-logging/) | Nginx and Linux logs parsed into typed fields, Kibana dashboard, error-spike alert, unparsed lines kept not dropped, pipeline health check; CI sends test logs and proves they arrive | Elasticsearch, Logstash, Kibana, Filebeat 9.6, Docker Compose |
 | – | [Runbooks](runbooks/) | Disk full, service down, error-budget burn, SLO policy, blameless post-incident review | Markdown |
 
 ## Related projects
