@@ -64,3 +64,5 @@ sudo ./iscsi_target.sh -l datavg/lun0 -i iqn.2026-12.lab.client:web01 -u web01 -
 - A copy-on-write snapshot slows writes to the volume and is lost if it fills up. Keep it only for the length of the change, size it for the writes you expect, and watch it with `snapshot.sh status` or `storage_check.sh`.
 - `nofail` in fstab lets the server boot when a data disk is missing. Monitoring then has to notice the missing mount: `storage_check.sh -m /srv/data` reports it as CRITICAL.
 - CHAP secrets live in a file readable only by root (`chmod 600`). The tgt config written by `iscsi_target.sh` is created with mode 600 for the same reason.
+
+My notes: I grew a disk while it was in use and rolled back a bad change with the snapshot.
