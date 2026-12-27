@@ -1,0 +1,10 @@
+server.host: "0.0.0.0"
+server.name: elk-lab
+elasticsearch.hosts: ["http://elasticsearch:9200"]
+elasticsearch.username: kibana_system
+elasticsearch.password: "${KIBANA_PASSWORD}"
+# Needed for alerting rules and connectors (they store encrypted settings)
+xpack.encryptedSavedObjects.encryptionKey: "${KIBANA_ENCRYPTION_KEY}"
+# The lab checks for error spikes every 10 seconds (the default minimum is 1 minute)
+xpack.alerting.rules.minimumScheduleInterval.value: "10s"
+telemetry.optIn: false
