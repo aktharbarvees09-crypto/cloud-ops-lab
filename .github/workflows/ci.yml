@@ -31,7 +31,8 @@ jobs:
           shellcheck \
             01-observability-stack/nginx/gen-certs.sh \
             03-terraform-aws/modules/web/user_data.sh \
-            05-ops-scripts/healthcheck.sh
+            05-ops-scripts/healthcheck.sh \
+            09-backup-dr/*.sh 09-backup-dr/tests/*.sh
 
   python:
     name: Python tests
@@ -212,6 +213,38 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
+
+  backup-dr:
+    name: Backup and DR (backup under load, restore drills, disaster recovery)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    defaults:
+      run:
+        working-directory: 09-backup-dr
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: PostgreSQL client and server versions
+        run: |
+          pg_dump --version
+          psql -X -At -d postgres -c "SHOW server_version"
+
+      - name: Disaster recovery test
+        run: tests/dr_test.sh
 
   kubernetes:
     name: Kubernetes manifests (deploy to kind)
