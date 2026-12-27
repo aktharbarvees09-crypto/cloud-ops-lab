@@ -51,8 +51,9 @@ done
 if command -v lvs > /dev/null && [ "$(id -u)" -eq 0 ]; then
   while IFS='|' read -r vg name attr pct origin; do
     name=${name// /}; vg=${vg// /}
-    [[ $attr == *s* ]] || continue                    # old-style (copy-on-write) snapshots only
-    if [ "${attr:4:1}" = "I" ]; then report 2 "snapshot $vg/$name of $origin is invalid (it filled up)"; continue; fi
+    attr=${attr// /}
+    [[ ${attr:0:1} == [sS] ]] || continue            # first attribute s/S: copy-on-write snapshot (o = its origin)
+    if [ "${attr:0:1}" = "S" ] || [ "${attr:4:1}" = "I" ]; then report 2 "snapshot $vg/$name of $origin is invalid (it filled up)"; continue; fi
     p=${pct%.*}; p=${p// /}
     report "$(level "${p:-0}")" "snapshot $vg/$name of $origin ${p:-0}% full"
   done < <(lvs --noheadings --separator '|' -o vg_name,lv_name,lv_attr,snap_percent,origin 2> /dev/null)

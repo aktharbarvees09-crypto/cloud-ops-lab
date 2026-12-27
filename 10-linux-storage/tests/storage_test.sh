@@ -108,6 +108,8 @@ expect_exit 2 "$lab/snapshot.sh" status "$vg/logs"
 expect_output "invalid"
 expect_exit 2 "$lab/storage_check.sh" -m /srv/logs
 expect_output "CRITICAL - snapshot $vg/logs_pre of logs is invalid"
+if grep -q "snapshot $vg/logs of" "$work/out.txt"; then echo "  NOT OK: the origin volume was reported as a snapshot"; failures=$((failures + 1))
+else echo "  ok: only the snapshot is reported, not its origin volume"; fi
 expect_exit 0 "$lab/snapshot.sh" remove "$vg/logs"
 rm -f /srv/logs/big.bin
 
