@@ -33,7 +33,8 @@ jobs:
             03-terraform-aws/modules/web/user_data.sh \
             05-ops-scripts/healthcheck.sh \
             09-backup-dr/*.sh 09-backup-dr/tests/*.sh \
-            10-linux-storage/*.sh 10-linux-storage/tests/*.sh
+            10-linux-storage/*.sh 10-linux-storage/tests/*.sh \
+            13-elk-logging/*.sh 13-elk-logging/elasticsearch/*.sh 13-elk-logging/tests/*.sh
 
   python:
     name: Python tests
@@ -270,6 +271,36 @@ jobs:
 
       - name: Storage test
         run: sudo 10-linux-storage/tests/storage_test.sh
+
+  elk:
+    name: ELK logging (logs arrive parsed, dashboard, error-spike alert)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 13-elk-logging
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Elasticsearch needs vm.max_map_count of at least 262144
+        run: sudo sysctl -w vm.max_map_count=262144
+
+      - name: Compose file and Logstash pipeline syntax
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker run --rm -e LOGSTASH_PASSWORD=x -v "$PWD/logstash/pipeline:/usr/share/logstash/pipeline:ro" \
+            docker.elastic.co/logstash/logstash:9.6.0 logstash --config.test_and_exit -f /usr/share/logstash/pipeline/logstash.conf
+
+      - name: Send test logs and check they arrive, parsed, and that the alert fires
+        run: tests/elk_test.sh
+
+      - name: Container logs (on failure)
+        if: failure()
+        run: docker compose logs --tail=60
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
 
   kubernetes:
     name: Kubernetes manifests (deploy to kind)

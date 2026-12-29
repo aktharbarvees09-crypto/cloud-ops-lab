@@ -1,0 +1,23 @@
+---
+filebeat.inputs:
+  - type: filestream
+    id: nginx-access
+    paths: [/logs/nginx/access.log]
+    fields: {log_type: nginx}
+    prospector.scanner.check_interval: 2s
+    # Filebeat 9 identifies files by a fingerprint of their first 1 KiB by default, so small new
+    # files are not read until they reach 1 KiB. Inode-based identity reads them straight away.
+    prospector.scanner.fingerprint.enabled: false
+    file_identity.native: ~
+  - type: filestream
+    id: linux-logs
+    paths: [/logs/linux/*.log]
+    fields: {log_type: linux}
+    prospector.scanner.check_interval: 2s
+    prospector.scanner.fingerprint.enabled: false
+    file_identity.native: ~
+
+output.logstash:
+  hosts: ["logstash:5044"]
+
+logging.level: warning
