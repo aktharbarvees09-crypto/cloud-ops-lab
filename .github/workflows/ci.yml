@@ -505,7 +505,8 @@ jobs:
 
       - name: PSScriptAnalyzer (fails on any warning or error)
         run: |
-          $issues = Invoke-ScriptAnalyzer -Path 11-windows-server/ad -Recurse -Severity Warning, Error
+           $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo -Filter *.ps1
+          $issues = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Warning, Error }
           $issues | Format-Table -AutoSize
           if ($issues) { throw "$(@($issues).Count) PSScriptAnalyzer issue(s)" }
           'PSScriptAnalyzer: 0 warnings, 0 errors'
@@ -514,3 +515,18 @@ jobs:
         run: |
           Import-Module Pester -MinimumVersion 5.5
           Invoke-Pester -Path 11-windows-server/tests -Output Detailed -CI
+
+      - name: Group Policy baseline (audit, apply, audit again)
+        run: |
+          $gpo = '11-windows-server/gpo'
+          & "$gpo/Test-LabBaseline.ps1"
+          if ($LASTEXITCODE -ne 1) { throw 'a fresh server should fail the baseline' }
+          & "$gpo/Set-LabBaseline.ps1" -WhatIf
+          & "$gpo/Test-LabBaseline.ps1" | Select-Object -Last 1
+          if ($LASTEXITCODE -ne 1) { throw '-WhatIf must not change anything' }
+          & "$gpo/Set-LabBaseline.ps1"
+          & "$gpo/Test-LabBaseline.ps1"
+          if ($LASTEXITCODE -ne 0) { throw 'still not compliant after applying the baseline' }
+          $again = & "$gpo/Set-LabBaseline.ps1"
+          $again
+          if ($again -match '^set') { throw 'the second run changed something' }
