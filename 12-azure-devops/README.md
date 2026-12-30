@@ -18,6 +18,19 @@ Everything here is tested in GitHub Actions without an Azure subscription, so th
 | Azure Policy | `policy/definitions/*.json`, `policy/initiative.json` | Each rule is run against good and bad sample resources, and the ARM template's own resources must pass all of them |
 | KQL | `kql/*.kql` | Run in the Kusto emulator (Azure Data Explorer's query engine in Docker) on sample data, with the exact expected rows |
 
+## Results (from CI)
+
+| Check | Result |
+|---|---|
+| Pipeline schema | `azure-pipelines.yml` and the template match Microsoft's schema; a misspelt input fails with the exact field, for example *"'Incrementa' is not one of ['Incremental', 'Complete', 'Validation']"* |
+| Azure CLI | 15 `az` commands checked against the real CLI, 0 problems |
+| ARM-TTK | 36 checks, 0 failed |
+| Azure Policy | 32 tests passed: 22 good and bad resources, Audit and Disabled modes, assignment parameters, and the ARM template's resources passing the whole baseline |
+| Blue-green release | 355 requests during the switch from 1.0.0 to 2.0.0, **0 failed** |
+| Broken release | Refused before the switch; users stayed on 2.0.0, and the standby went back to 1.0.0 |
+| Rollback | 206 requests during the switch back to 1.0.0, **0 failed** |
+| KQL | All 5 queries returned exactly the expected rows in the Kusto emulator (ready in 10 seconds) |
+
 ## The pipeline
 
 ```
