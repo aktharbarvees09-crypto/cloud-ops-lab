@@ -10,6 +10,7 @@ Run with KUSTO_URL set, for example: KUSTO_URL=http://localhost:8080 python -m p
 
 import json
 import os
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -56,9 +57,9 @@ SAMPLE_DATA = [
     'UserPrincipalName = "carol@example.com", IPAddress = "192.0.2.10", ResultType = "0" | project-away i',
     # a healthy window 40 minutes ago (100 fast requests), a bad one 20 minutes ago (20 of 100 fail)
     ".set-or-append AppServiceHTTPLogs <| range i from 0 to 99 step 1 | extend TimeGenerated = bin(ago(40m), 5m) + 1m, "
-    'CsUriStem = "/", ScStatus = 200, TimeTaken = 40 | project-away i',
+    'CsUriStem = "/", ScStatus = toint(200), TimeTaken = toint(40) | project-away i',
     ".set-or-append AppServiceHTTPLogs <| range i from 0 to 99 step 1 | extend TimeGenerated = bin(ago(20m), 5m) + 1m, "
-    'CsUriStem = "/", ScStatus = iff(i < 20, 503, 200), TimeTaken = 60 | project-away i',
+    'CsUriStem = "/", ScStatus = toint(iff(i < 20, 503, 200)), TimeTaken = toint(60) | project-away i',
     # three denied changes by dev@ in rg-lab12 today, one allowed change, one deny two days ago
     ".set-or-append AzureActivity <| range i from 0 to 2 step 1 | extend TimeGenerated = ago(2h) - i * 1m, "
     'Caller = "dev@example.com", ResourceGroup = "rg-lab12", '
@@ -79,8 +80,12 @@ def call(endpoint: str, csl: str, db: str | None = DB) -> dict:
     request = urllib.request.Request(
         f"{URL}/v1/rest/{endpoint}", data=body, headers={"Content-Type": "application/json"}, method="POST"
     )
-    with urllib.request.urlopen(request, timeout=60) as response:  # the local Kusto emulator
-        return json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:  # the local Kusto emulator
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")[:600]
+        raise AssertionError(f"Kusto refused: {csl[:200]}\n{detail}") from None
 
 
 def rows(result: dict) -> list[dict]:
