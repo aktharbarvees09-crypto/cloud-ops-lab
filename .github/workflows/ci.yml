@@ -482,3 +482,35 @@ jobs:
       - name: ansible-lint
         # --offline: use the collections installed above instead of contacting Galaxy again
         run: ansible-lint --offline patch.yml harden.yml rollback.yml
+
+  windows-server:
+    name: Windows Server (AD script with Pester, PSScriptAnalyzer)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Versions
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          $PSVersionTable.PSVersion.ToString()
+
+      - name: Install Pester and PSScriptAnalyzer
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module Pester, PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          Get-Module Pester, PSScriptAnalyzer -ListAvailable | Sort-Object Version -Descending | Select-Object -First 2 Name, Version
+
+      - name: PSScriptAnalyzer (fails on any warning or error)
+        run: |
+          $issues = Invoke-ScriptAnalyzer -Path 11-windows-server/ad -Recurse -Severity Warning, Error
+          $issues | Format-Table -AutoSize
+          if ($issues) { throw "$(@($issues).Count) PSScriptAnalyzer issue(s)" }
+          'PSScriptAnalyzer: 0 warnings, 0 errors'
+
+      - name: Pester tests
+        run: |
+          Import-Module Pester -MinimumVersion 5.5
+          Invoke-Pester -Path 11-windows-server/tests -Output Detailed -CI
