@@ -95,6 +95,7 @@ deploy)
     docker logs --tail 5 "lab12-$idle" 2>&1 | sed 's/^/  idle: /' || true
     if [ -n "$standby" ]; then
       start_colour "$idle" "$standby" # keep the previous good version ready for a rollback
+      if wait_healthy "$idle"; then log "$idle is back on $standby, ready for a rollback"; fi
     else
       docker rm -f "lab12-$idle" >/dev/null
     fi
