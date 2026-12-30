@@ -145,7 +145,7 @@ check "login with the right CHAP secret works" node --login
 disk=""
 for _ in $(seq 1 40); do
   disk=$(lsblk -dn -o NAME,TRAN | awk '$2 == "iscsi" {print "/dev/" $1; exit}')
-  [ -n "$disk" ] && [ -b "$disk" ] && break; sleep 0.5
+  [ -n "$disk" ] && [ "$(blockdev --getsize64 "$disk" 2>/dev/null || echo 0)" -gt 0 ] && break; sleep 0.5
 done
 echo "  iSCSI disk on this host: ${disk:-none}"
 check "the iSCSI disk appeared" test -b "$disk"
