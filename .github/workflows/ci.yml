@@ -514,3 +514,4 @@ jobs:
         run: |
           Import-Module Pester -MinimumVersion 5.5
           Invoke-Pester -Path 11-windows-server/tests -Output Detailed -CI
+          
