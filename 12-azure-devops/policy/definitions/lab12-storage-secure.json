@@ -1,0 +1,60 @@
+{
+  "name": "lab12-storage-secure",
+  "properties": {
+    "displayName": "Storage accounts: no public blob access, HTTPS only, TLS 1.2 or later",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Blocks storage accounts that allow anonymous blob access, accept plain HTTP or allow TLS older than 1.2.",
+    "metadata": {
+      "category": "Storage",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Deny blocks the change; Audit only reports it."
+        },
+        "allowedValues": [
+          "Deny",
+          "Audit",
+          "Disabled"
+        ],
+        "defaultValue": "Deny"
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "equals": "Microsoft.Storage/storageAccounts"
+          },
+          {
+            "anyOf": [
+              {
+                "field": "Microsoft.Storage/storageAccounts/allowBlobPublicAccess",
+                "notEquals": "false"
+              },
+              {
+                "field": "Microsoft.Storage/storageAccounts/supportsHttpsTrafficOnly",
+                "notEquals": "true"
+              },
+              {
+                "field": "Microsoft.Storage/storageAccounts/minimumTlsVersion",
+                "notIn": [
+                  "TLS1_2",
+                  "TLS1_3"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

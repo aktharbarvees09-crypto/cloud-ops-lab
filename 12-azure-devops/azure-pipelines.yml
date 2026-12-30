@@ -1,0 +1,144 @@
+---
+# Azure Pipelines: test and build, set up the infrastructure, then a blue-green release
+# to Azure App Service.
+#   Build          tests, then the container image is pushed to Azure Container Registry
+#   Infrastructure ARM template (App Service, staging slot, Log Analytics) and the Azure Policy baseline
+#   Staging        the new image goes to the staging slot and is smoke-tested there
+#   Production     waits for the approval set on the "production" environment, then swaps the
+#                  staging slot into production; if the production smoke test fails, it swaps back
+# Pull requests run only the Build stage (branch policy: build validation, see pipelines/branch_policies.sh).
+#
+# The variable group "lab12-azure" holds: azureSubscription (service connection name),
+# acrServiceConnection, acrLoginServer, resourceGroup, webAppName, stagingUrl, productionUrl.
+
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: [12-azure-devops]
+
+pr:
+  branches:
+    include: [main]
+  paths:
+    include: [12-azure-devops]
+
+variables:
+  - group: lab12-azure
+  - name: labDir
+    value: 12-azure-devops
+  - name: imageRepository
+    value: lab12-app
+  - name: tag
+    value: $(Build.BuildId)
+
+stages:
+  - stage: Build
+    displayName: Test and build
+    jobs:
+      - job: test_and_build
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+          - script: |
+              python -m pip install --quiet pytest
+              python -m pytest -q $(labDir)/tests/test_policies.py
+            displayName: Policy rule tests
+          - task: Docker@2
+            displayName: Build and push the image ($(tag))
+            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+            inputs:
+              command: buildAndPush
+              containerRegistry: $(acrServiceConnection)
+              repository: $(imageRepository)
+              Dockerfile: $(labDir)/app/Dockerfile
+              buildContext: $(labDir)/app
+              tags: $(tag)
+
+  - stage: Infrastructure
+    displayName: Infrastructure (ARM template and Azure Policy)
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: deploy_infrastructure
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+          - task: AzureResourceManagerTemplateDeployment@3
+            displayName: Deploy the ARM template (incremental)
+            inputs:
+              deploymentScope: Resource Group
+              azureResourceManagerConnection: $(azureSubscription)
+              action: Create Or Update Resource Group
+              resourceGroupName: $(resourceGroup)
+              location: UAE North
+              templateLocation: Linked artifact
+              csmFile: $(labDir)/arm/azuredeploy.json
+              csmParametersFile: $(labDir)/arm/azuredeploy.parameters.json
+              deploymentMode: Incremental
+          - task: AzureCLI@2
+            displayName: Apply the Azure Policy baseline to the resource group
+            inputs:
+              azureSubscription: $(azureSubscription)
+              scriptType: bash
+              scriptLocation: scriptPath
+              scriptPath: $(labDir)/policy/deploy_policies.sh
+              arguments: $(resourceGroup)
+
+  - stage: Staging
+    displayName: Deploy to the staging slot
+    dependsOn: Infrastructure
+    jobs:
+      - deployment: deploy_staging
+        displayName: Staging slot
+        environment: staging
+        pool:
+          vmImage: ubuntu-latest
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: pipelines/templates/deploy-slot.yml
+                  parameters:
+                    slot: staging
+                    url: $(stagingUrl)
+
+  - stage: Production
+    displayName: Swap into production (blue-green)
+    dependsOn: Staging
+    jobs:
+      - deployment: swap_to_production
+        displayName: Production swap
+        environment: production # approvals and checks are configured on this environment
+        pool:
+          vmImage: ubuntu-latest
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - task: AzureAppServiceManage@0
+                  displayName: Swap the staging slot into production
+                  inputs:
+                    azureSubscription: $(azureSubscription)
+                    Action: Swap Slots
+                    WebAppName: $(webAppName)
+                    ResourceGroupName: $(resourceGroup)
+                    SourceSlot: staging
+                    SwapWithProduction: true
+                - script: $(labDir)/scripts/smoke_test.sh "$(productionUrl)" "$(tag)"
+                  displayName: Smoke test production
+            on:
+              failure:
+                steps:
+                  - task: AzureAppServiceManage@0
+                    displayName: Roll back (swap the previous version back in)
+                    inputs:
+                      azureSubscription: $(azureSubscription)
+                      Action: Swap Slots
+                      WebAppName: $(webAppName)
+                      ResourceGroupName: $(resourceGroup)
+                      SourceSlot: staging
+                      SwapWithProduction: true

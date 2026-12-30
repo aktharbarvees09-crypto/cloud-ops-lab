@@ -1,0 +1,57 @@
+{
+  "name": "lab12-allowed-locations",
+  "properties": {
+    "displayName": "Allowed locations (UAE and West Europe)",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Resources may only be created in the approved regions. Global resources are allowed.",
+    "metadata": {
+      "category": "General",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "allowedLocations": {
+        "type": "Array",
+        "metadata": {
+          "displayName": "Allowed locations",
+          "strongType": "location"
+        },
+        "defaultValue": [
+          "uaenorth",
+          "uaecentral",
+          "westeurope"
+        ]
+      },
+      "effect": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Deny blocks the change; Audit only reports it."
+        },
+        "allowedValues": [
+          "Deny",
+          "Audit",
+          "Disabled"
+        ],
+        "defaultValue": "Deny"
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "location",
+            "notIn": "[parameters('allowedLocations')]"
+          },
+          {
+            "field": "location",
+            "notEquals": "global"
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

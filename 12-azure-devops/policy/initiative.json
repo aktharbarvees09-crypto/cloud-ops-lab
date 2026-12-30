@@ -1,0 +1,105 @@
+{
+  "name": "lab12-baseline",
+  "properties": {
+    "displayName": "Lab 12 baseline: regions, tags, storage, HTTPS, VM sizes",
+    "policyType": "Custom",
+    "description": "The five lab12 rules as one initiative, assigned to the application's resource group.",
+    "metadata": {
+      "category": "General",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "allowedLocations": {
+        "type": "Array",
+        "metadata": {
+          "displayName": "Allowed locations",
+          "strongType": "location"
+        },
+        "defaultValue": [
+          "uaenorth",
+          "uaecentral",
+          "westeurope"
+        ]
+      },
+      "allowedSizes": {
+        "type": "Array",
+        "metadata": {
+          "displayName": "Allowed sizes",
+          "strongType": "vmSKUs"
+        },
+        "defaultValue": [
+          "Standard_B2s",
+          "Standard_B2ms",
+          "Standard_D2s_v5",
+          "Standard_D4s_v5"
+        ]
+      },
+      "effect": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Deny blocks the change; Audit only reports it."
+        },
+        "allowedValues": [
+          "Deny",
+          "Audit",
+          "Disabled"
+        ],
+        "defaultValue": "Deny"
+      }
+    },
+    "policyDefinitions": [
+      {
+        "policyDefinitionReferenceId": "allowed-locations",
+        "policyDefinitionId": "/subscriptions/{subscriptionId}/providers/Microsoft.Authorization/policyDefinitions/lab12-allowed-locations",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          },
+          "allowedLocations": {
+            "value": "[parameters('allowedLocations')]"
+          }
+        }
+      },
+      {
+        "policyDefinitionReferenceId": "require-tag",
+        "policyDefinitionId": "/subscriptions/{subscriptionId}/providers/Microsoft.Authorization/policyDefinitions/lab12-require-tag",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          }
+        }
+      },
+      {
+        "policyDefinitionReferenceId": "storage-secure",
+        "policyDefinitionId": "/subscriptions/{subscriptionId}/providers/Microsoft.Authorization/policyDefinitions/lab12-storage-secure",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          }
+        }
+      },
+      {
+        "policyDefinitionReferenceId": "webapp-https-only",
+        "policyDefinitionId": "/subscriptions/{subscriptionId}/providers/Microsoft.Authorization/policyDefinitions/lab12-webapp-https-only",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          }
+        }
+      },
+      {
+        "policyDefinitionReferenceId": "allowed-vm-sizes",
+        "policyDefinitionId": "/subscriptions/{subscriptionId}/providers/Microsoft.Authorization/policyDefinitions/lab12-allowed-vm-sizes",
+        "parameters": {
+          "effect": {
+            "value": "[parameters('effect')]"
+          },
+          "allowedSizes": {
+            "value": "[parameters('allowedSizes')]"
+          }
+        }
+      }
+    ]
+  }
+}

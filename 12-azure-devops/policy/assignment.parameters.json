@@ -1,0 +1,12 @@
+{
+  "allowedLocations": {
+    "value": [
+      "uaenorth",
+      "uaecentral",
+      "westeurope"
+    ]
+  },
+  "effect": {
+    "value": "Deny"
+  }
+}

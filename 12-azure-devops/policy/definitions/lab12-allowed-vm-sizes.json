@@ -1,0 +1,58 @@
+{
+  "name": "lab12-allowed-vm-sizes",
+  "properties": {
+    "displayName": "Allowed virtual machine sizes",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Only approved VM sizes, to keep costs predictable.",
+    "metadata": {
+      "category": "Compute",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "allowedSizes": {
+        "type": "Array",
+        "metadata": {
+          "displayName": "Allowed sizes",
+          "strongType": "vmSKUs"
+        },
+        "defaultValue": [
+          "Standard_B2s",
+          "Standard_B2ms",
+          "Standard_D2s_v5",
+          "Standard_D4s_v5"
+        ]
+      },
+      "effect": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Deny blocks the change; Audit only reports it."
+        },
+        "allowedValues": [
+          "Deny",
+          "Audit",
+          "Disabled"
+        ],
+        "defaultValue": "Deny"
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "equals": "Microsoft.Compute/virtualMachines"
+          },
+          {
+            "field": "Microsoft.Compute/virtualMachines/sku.name",
+            "notIn": "[parameters('allowedSizes')]"
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

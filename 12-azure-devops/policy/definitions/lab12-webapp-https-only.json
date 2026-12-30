@@ -1,0 +1,72 @@
+{
+  "name": "lab12-webapp-https-only",
+  "properties": {
+    "displayName": "Web apps must use HTTPS only",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Blocks App Service apps and slots that accept plain HTTP.",
+    "metadata": {
+      "category": "App Service",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "effect": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Deny blocks the change; Audit only reports it."
+        },
+        "allowedValues": [
+          "Deny",
+          "Audit",
+          "Disabled"
+        ],
+        "defaultValue": "Deny"
+      }
+    },
+    "policyRule": {
+      "if": {
+        "allOf": [
+          {
+            "field": "type",
+            "in": [
+              "Microsoft.Web/sites",
+              "Microsoft.Web/sites/slots"
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "field": "type",
+                    "equals": "Microsoft.Web/sites"
+                  },
+                  {
+                    "field": "Microsoft.Web/sites/httpsOnly",
+                    "notEquals": "true"
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "field": "type",
+                    "equals": "Microsoft.Web/sites/slots"
+                  },
+                  {
+                    "field": "Microsoft.Web/sites/slots/httpsOnly",
+                    "notEquals": "true"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+---
+# Reusable steps: deploy the image built in this run to one App Service slot, then smoke-test it.
+parameters:
+  - name: slot
+    type: string
+    default: staging
+  - name: url
+    type: string
+
+steps:
+  - checkout: self
+  - task: AzureWebAppContainer@1
+    displayName: Deploy image $(tag) to the ${{ parameters.slot }} slot
+    inputs:
+      azureSubscription: $(azureSubscription)
+      appName: $(webAppName)
+      deployToSlotOrASE: true
+      resourceGroupName: $(resourceGroup)
+      slotName: ${{ parameters.slot }}
+      containers: $(acrLoginServer)/$(imageRepository):$(tag)
+      appSettings: -APP_VERSION $(tag) -WEBSITES_PORT 8080
+  - script: $(labDir)/scripts/smoke_test.sh "${{ parameters.url }}" "$(tag)"
+    displayName: Smoke test the ${{ parameters.slot }} slot

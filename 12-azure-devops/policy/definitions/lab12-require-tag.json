@@ -1,0 +1,44 @@
+{
+  "name": "lab12-require-tag",
+  "properties": {
+    "displayName": "Require a CostCentre tag",
+    "policyType": "Custom",
+    "mode": "Indexed",
+    "description": "Every resource needs the cost-centre tag, so its cost can be charged to the right team.",
+    "metadata": {
+      "category": "Tags",
+      "version": "1.0.0"
+    },
+    "parameters": {
+      "tagName": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Tag name"
+        },
+        "defaultValue": "CostCentre"
+      },
+      "effect": {
+        "type": "String",
+        "metadata": {
+          "displayName": "Effect",
+          "description": "Deny blocks the change; Audit only reports it."
+        },
+        "allowedValues": [
+          "Deny",
+          "Audit",
+          "Disabled"
+        ],
+        "defaultValue": "Deny"
+      }
+    },
+    "policyRule": {
+      "if": {
+        "field": "[concat('tags[', parameters('tagName'), ']')]",
+        "exists": "false"
+      },
+      "then": {
+        "effect": "[parameters('effect')]"
+      }
+    }
+  }
+}
