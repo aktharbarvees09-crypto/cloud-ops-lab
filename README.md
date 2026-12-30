@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/aktharbarvees09-crypto/cloud-ops-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/aktharbarvees09-crypto/cloud-ops-lab/actions/workflows/ci.yml)
 
-Hands-on cloud operations and DevOps lab: monitoring with SLOs, Kubernetes operations, AWS infrastructure as code, automated Linux patching, ops scripting, LLM-assisted log triage, GPU monitoring and incident runbooks.
+Hands-on cloud operations and DevOps lab: monitoring with SLOs, Zabbix and ELK, Kubernetes operations, AWS infrastructure as code, Azure DevOps pipelines and policy, automated Linux patching, backup and disaster recovery, Linux storage, Windows Server and Active Directory automation, ops scripting, LLM-assisted log triage, GPU monitoring and incident runbooks.
 
-This is a personal lab. It rebuilds, at small scale and with open-source tools, the operational patterns I have used in production. Every lab can be run on a laptop, or for Lab 03 in a low-cost AWS account, and comes with **break-it / fix-it exercises** and matching runbooks. No employer or client code or data is included.
+This is a personal lab. It rebuilds, at small scale and with open-source tools, the operational patterns I have used in production. Every lab can be run on a laptop (Lab 11 on a Windows Server VM), or for Lab 03 in a low-cost AWS account, and comes with **break-it / fix-it exercises** and matching runbooks. No employer or client code or data is included.
 
 ## Labs
 
@@ -91,9 +91,15 @@ Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 | Python | `ruff` and `pytest` for the ops scripts, the log summarizer (the model is mocked, so no API key is needed) and the GPU check |
 | Observability | `promtool` on the Prometheus config and rules, `amtool` on Alertmanager. Then it starts the whole stack and smoke-tests it: HTTPS through Nginx, the HTTP→HTTPS redirect, `/metrics` hidden, all Prometheus targets up |
 | GPU monitoring | `promtool` unit tests for every GPU alert, then the exporter with a fake GPU, Prometheus and Grafana are started and checked: GPU metrics scraped, all 8 alerts loaded |
+| Zabbix | Starts Zabbix server, frontend, agent and PostgreSQL; creates the host, item and trigger through the API twice to prove it is idempotent; checks the agent's data arrives and that the alert fires on a failed health check and clears on recovery |
+| Backup and DR | Against a real PostgreSQL server: a backup taken while the database is being written to, restore drills that verify every row, disaster recovery and damaged-backup tests |
+| Linux storage | On three loop-device disks: LVM build, online growth while an application writes, snapshot rollback, a snapshot that fills up, NFS with `root_squash`, iSCSI with CHAP |
+| ELK | Compose file and Logstash pipeline syntax; then the stack starts, test logs are sent and checked to arrive parsed, and the error-spike alert fires |
+| Azure DevOps | Azure Pipelines YAML against Microsoft's schema, every `az` command and flag exists, ARM-TTK on the ARM template, Azure Policy rules on good and bad sample resources, blue-green deployment (no failed requests, broken release refused, rollback), KQL queries in the Kusto emulator |
 | Kubernetes | `kubeconform` schema validation, then a real deploy to a 3-node kind cluster under the *restricted* Pod Security Standard, with a rollout check and a request to the Service |
 | Terraform | `terraform fmt -check`, `init`, `validate` |
 | Ansible | `--syntax-check` and `ansible-lint` on every playbook |
+| Windows Server | On Windows Server 2025: PSScriptAnalyzer, 7 Pester tests for the AD script (AD cmdlets mocked), then the security baseline is checked, applied with and without `-WhatIf`, and checked again |
 
 The workflow follows current GitHub Actions security practice: read-only `permissions`, no `pull_request_target`, and no secrets, so nothing sensitive can leak into logs.
 
@@ -108,6 +114,12 @@ The workflow follows current GitHub Actions security practice: read-only `permis
 ├── 05-ops-scripts/           healthcheck.sh, verify_backup.py, tests/
 ├── 06-llm-log-summarizer/    log_summarizer.py, test_log_summarizer.py
 ├── 07-gpu-monitoring/        gpu_check.py, prometheus (rules + tests), grafana, tests/
+├── 08-zabbix-monitoring/     docker-compose.yml, zabbix_lab.py (API setup), tests/
+├── 09-backup-dr/             backup.sh, restore_drill.sh, manifest.sql, tests/
+├── 10-linux-storage/         setup_lvm.sh, extend_online.sh, snapshot.sh, nfs_export.sh, iscsi_target.sh, storage_check.sh, tests/
+├── 11-windows-server/        ad/ (AD sync from CSV), gpo/ (security baseline), tests/ (Pester)
+├── 12-azure-devops/          azure-pipelines.yml, pipelines/, arm/, policy/, kql/, app/, scripts/, tests/
+├── 13-elk-logging/           docker-compose.yml, logstash, filebeat, kibana, elasticsearch, tests/
 ├── runbooks/                 incident runbooks, SLO policy, post-incident template
 └── .github/workflows/ci.yml  CI pipeline
 ```
