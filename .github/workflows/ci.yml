@@ -505,10 +505,10 @@ jobs:
 
       - name: PSScriptAnalyzer (fails on any warning or error)
         run: |
-           $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo -Filter *.ps1
-          $issues = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Warning, Error }
-          $issues | Format-Table -AutoSize
-          if ($issues) { throw "$(@($issues).Count) PSScriptAnalyzer issue(s)" }
+         $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo -Filter *.ps1
+         $issues = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Warning, Error }
+         $issues | Format-Table -AutoSize
+         if ($issues) { throw "$(@($issues).Count) PSScriptAnalyzer issue(s)" }
           'PSScriptAnalyzer: 0 warnings, 0 errors'
 
       - name: Pester tests
