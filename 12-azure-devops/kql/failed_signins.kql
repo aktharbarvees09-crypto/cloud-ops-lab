@@ -1,0 +1,10 @@
+// Possible password guessing: 5 or more failed sign-ins for one account from one IP address
+// within a 10-minute window in the last hour. ResultType "0" means success.
+SigninLogs
+| where TimeGenerated > ago(1h)
+| where ResultType != "0"
+| summarize Failures = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+    by UserPrincipalName, IPAddress, Window = bin(TimeGenerated, 10m)
+| where Failures >= 5
+| project UserPrincipalName, IPAddress, Failures, FirstSeen, LastSeen
+| order by Failures desc

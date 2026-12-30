@@ -1,0 +1,7 @@
+// Servers whose average CPU was above 80% over the last 15 minutes.
+Perf
+| where TimeGenerated > ago(15m)
+| where ObjectName == "Processor" and CounterName == "% Processor Time" and InstanceName == "_Total"
+| summarize AvgCpu = round(avg(CounterValue), 1), Samples = count() by Computer
+| where AvgCpu > 80
+| order by AvgCpu desc

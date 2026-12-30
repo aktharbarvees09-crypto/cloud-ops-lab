@@ -1,0 +1,8 @@
+// Servers that reported in the last day but have been silent for more than 5 minutes.
+// Servers silent for over a day are left out: they are decommissioned, not down.
+Heartbeat
+| where TimeGenerated > ago(1d)
+| summarize LastHeartbeat = max(TimeGenerated) by Computer
+| where LastHeartbeat < ago(5m)
+| extend MinutesSilent = datetime_diff('minute', now(), LastHeartbeat)
+| order by MinutesSilent desc

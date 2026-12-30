@@ -1,0 +1,6 @@
+// Changes that Azure Policy blocked in the last 24 hours, grouped by who tried them.
+AzureActivity
+| where TimeGenerated > ago(1d)
+| where OperationNameValue =~ "Microsoft.Authorization/policies/deny/action"
+| summarize Denied = count(), Resources = make_set(_ResourceId, 10) by Caller, ResourceGroup
+| order by Denied desc

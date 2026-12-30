@@ -1,0 +1,9 @@
+// Web app health in 5-minute windows over the last hour: windows where more than 5% of
+// requests failed with a server error, or the slowest 5% took over a second.
+AppServiceHTTPLogs
+| where TimeGenerated > ago(1h)
+| summarize Requests = count(), ServerErrors = countif(ScStatus >= 500), P95ms = percentile(TimeTaken, 95)
+    by Window = bin(TimeGenerated, 5m)
+| extend ErrorRatePct = round(100.0 * ServerErrors / Requests, 1)
+| where ErrorRatePct > 5 or P95ms > 1000
+| order by Window asc

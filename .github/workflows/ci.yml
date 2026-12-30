@@ -34,6 +34,7 @@ jobs:
             05-ops-scripts/healthcheck.sh \
             09-backup-dr/*.sh 09-backup-dr/tests/*.sh \
             10-linux-storage/*.sh 10-linux-storage/tests/*.sh \
+            12-azure-devops/scripts/*.sh 12-azure-devops/tests/*.sh 12-azure-devops/pipelines/*.sh 12-azure-devops/policy/*.sh \
             13-elk-logging/*.sh 13-elk-logging/elasticsearch/*.sh 13-elk-logging/tests/*.sh
 
   python:
@@ -53,7 +54,7 @@ jobs:
         run: ruff check .
 
       - name: pytest
-        run: python -m pytest -q 05-ops-scripts/tests 06-llm-log-summarizer 07-gpu-monitoring/tests 08-zabbix-monitoring/tests
+        run: python -m pytest -q 05-ops-scripts/tests 06-llm-log-summarizer 07-gpu-monitoring/tests 08-zabbix-monitoring/tests 12-azure-devops/tests
 
   observability:
     name: Observability stack (config check + smoke test)
@@ -301,6 +302,81 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
+
+  azure-devops:
+    name: Azure DevOps (pipeline schema, az flags, ARM-TTK, policy, blue-green, KQL)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 12-azure-devops
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install test tools
+        run: pip install pytest jsonschema pyyaml
+
+      - name: Azure Pipelines YAML matches Microsoft's schema
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/service-schema.json" \
+            https://raw.githubusercontent.com/microsoft/azure-pipelines-vscode/c350e0ef3dcc88e25d38a8c64b336fd6a2be2c60/service-schema.json
+          python tests/validate_pipelines.py "$RUNNER_TEMP/service-schema.json"
+
+      - name: Every az command and flag in the scripts exists
+        run: |
+          az version --query '"azure-cli"' -o tsv
+          az extension add --name azure-devops --only-show-errors
+          python tests/check_az_flags.py
+
+      - name: ARM template passes Microsoft's ARM-TTK checks
+        shell: pwsh
+        run: |
+          git clone --quiet --depth 1 --branch 20260213 https://github.com/Azure/arm-ttk "$env:RUNNER_TEMP/arm-ttk"
+          Import-Module "$env:RUNNER_TEMP/arm-ttk/arm-ttk/arm-ttk.psd1"
+          $results = @(Test-AzTemplate -TemplatePath ./arm/azuredeploy.json)
+          foreach ($r in $results) {
+            if ($r.Passed) { Write-Output "ok: $($r.Name)" }
+            else { Write-Output "FAIL: $($r.Name)"; $r.Errors | ForEach-Object { Write-Output "    $_" } }
+          }
+          $failed = @($results | Where-Object { -not $_.Passed })
+          Write-Output "$($results.Count) ARM-TTK checks, $($failed.Count) failed"
+          if ($failed.Count -gt 0) { exit 1 }
+
+      - name: Azure Policy rules (good and bad sample resources, ARM template against the baseline)
+        run: python -m pytest -v tests/test_lab12_policies.py
+
+      - name: Blue-green deployment (no failed requests, broken release refused, rollback)
+        run: tests/blue_green_test.sh
+
+      - name: Start the Kusto emulator (Azure Data Explorer query engine)
+        run: |
+          mkdir -p "$RUNNER_TEMP/kustodata"
+          docker run -d --name kusto -e ACCEPT_EULA=Y -m 4G -p 8080:8080 -v "$RUNNER_TEMP/kustodata:/kustodata" \
+            mcr.microsoft.com/azuredataexplorer/kustainer-linux:latest
+          for i in $(seq 1 60); do
+            if curl -fs -X POST -H 'Content-Type: application/json' -d '{"csl": ".show cluster"}' \
+              http://localhost:8080/v1/rest/mgmt >/dev/null; then
+              echo "Kusto emulator ready after $((i * 5)) s"
+              exit 0
+            fi
+            sleep 5
+          done
+          docker logs --tail 50 kusto
+          exit 1
+
+      - name: KQL queries return the expected rows
+        env:
+          KUSTO_URL: http://localhost:8080
+        run: python -m pytest -v tests/test_lab12_kql.py
+
+      - name: Container logs (on failure)
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs --tail 40 kusto || true
 
   kubernetes:
     name: Kubernetes manifests (deploy to kind)
