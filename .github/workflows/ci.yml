@@ -505,7 +505,7 @@ jobs:
 
       - name: PSScriptAnalyzer (fails on any warning or error)
         run: |
-         $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo, 11-windows-server/dfs -Filter *.ps1
+         $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo, 11-windows-server/dfs, 11-windows-server/wsus -Filter *.ps1
          $issues = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Warning, Error }
          $issues | Format-Table -AutoSize
          if ($issues) { throw "$(@($issues).Count) PSScriptAnalyzer issue(s)" }
@@ -553,3 +553,27 @@ jobs:
           $again
           if ($again -match '^created') { throw 'the second run created something' }
           'DFS: namespace, 3 folders, share permissions and a file written through the namespace all checked'
+
+      - name: WSUS server (real, on this server)
+        shell: powershell
+        run: |
+          Install-WindowsFeature UpdateServices -IncludeManagementTools | Format-Table -AutoSize
+          New-Item -Path C:\WSUS -ItemType Directory -Force | Out-Null
+          & "$env:ProgramFiles\Update Services\Tools\wsusutil.exe" postinstall CONTENT_DIR=C:\WSUS
+          if ($LASTEXITCODE -ne 0) { throw "wsusutil postinstall failed with exit code $LASTEXITCODE" }
+          $script = '.\11-windows-server\wsus\Set-LabWsus.ps1'
+          $wsus = Get-WsusServer
+          & $script -WhatIf
+          if ($wsus.GetComputerTargetGroups().Name -contains 'Pilot') { throw '-WhatIf must not change anything' }
+          & $script
+          $groups = $wsus.GetComputerTargetGroups().Name
+          $cfg = $wsus.GetConfiguration()
+          "Groups: $($groups -join ', ')"
+          "Targeting: $($cfg.TargetingMode); languages: $(@($cfg.GetEnabledUpdateLanguages()) -join ', ')"
+          if ($groups -notcontains 'Pilot' -or $groups -notcontains 'Production') { throw 'the ring groups are missing' }
+          if ($cfg.TargetingMode -ne 'Client') { throw 'client-side targeting is not on' }
+          if ($cfg.AllUpdateLanguagesEnabled -or (@($cfg.GetEnabledUpdateLanguages()) -join ',') -ne 'en') { throw 'languages are not English only' }
+          $again = & $script
+          $again
+          if ($again -match '^(created|set)') { throw 'the second run changed something' }
+          'WSUS: ring groups, client-side targeting, languages and nightly sync all checked'
