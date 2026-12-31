@@ -49,7 +49,7 @@ SAMPLE_DATA = [
     ".set-or-append Heartbeat <| range i from 0 to 5 step 1 | extend TimeGenerated = ago(3d) - i * 1m, "
     'Computer = "old-01" | project-away i',
     # alice: 12 failures from one IP in 2 minutes; bob: 3 failures; carol: 6 successes
-    ".set-or-append SigninLogs <| range i from 0 to 11 step 1 | extend TimeGenerated = ago(5m) - i * 10s, "
+    ".set-or-append SigninLogs <| range i from 0 to 11 step 1 | extend TimeGenerated = bin(ago(15m), 10m) + i * 10s, "
     'UserPrincipalName = "alice@example.com", IPAddress = "203.0.113.7", ResultType = "50126" | project-away i',
     ".set-or-append SigninLogs <| range i from 0 to 2 step 1 | extend TimeGenerated = ago(5m) - i * 10s, "
     'UserPrincipalName = "bob@example.com", IPAddress = "198.51.100.4", ResultType = "50126" | project-away i',
