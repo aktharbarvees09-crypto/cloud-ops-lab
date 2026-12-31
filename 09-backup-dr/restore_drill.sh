@@ -67,6 +67,9 @@ if [[ $name == *.enc ]]; then
   [ -n "$passfile" ] || fail "$name is encrypted: give the passphrase file with -p"
   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$backup" -out "$work/restore.dump" -pass "file:$passfile" \
     2> "$work/openssl.err" || fail "decryption failed (wrong passphrase?)"
+    # AES-CBC has no integrity check: a wrong passphrase can still "decrypt" (about 1 time in 256) into garbage,
+  # so also check the result starts like a pg_dump archive
+  [ "$(head -c 5 "$work/restore.dump")" = "PGDMP" ] || fail "decryption failed (wrong passphrase?)"
   dump="$work/restore.dump"
   echo "PASS  decrypted"
 fi
