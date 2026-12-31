@@ -505,7 +505,7 @@ jobs:
 
       - name: PSScriptAnalyzer (fails on any warning or error)
         run: |
-         $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo -Filter *.ps1
+         $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo, 11-windows-server/dfs -Filter *.ps1
          $issues = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Warning, Error }
          $issues | Format-Table -AutoSize
          if ($issues) { throw "$(@($issues).Count) PSScriptAnalyzer issue(s)" }
@@ -530,3 +530,26 @@ jobs:
           $again = & "$gpo/Set-LabBaseline.ps1"
           $again
           if ($again -match '^set') { throw 'the second run changed something' }
+
+      - name: DFS namespace (real, on this server)
+        run: |
+          powershell -NoProfile -Command "Install-WindowsFeature FS-DFS-Namespace, RSAT-DFS-Mgmt-Con | Format-Table -AutoSize"
+          Start-Service -Name Dfs
+          # Local groups stand in for the AD groups that Sync-LabUsers.ps1 creates in a domain
+          'GG-IT', 'GG-Finance', 'GG-HR' | ForEach-Object { New-LocalGroup -Name $_ | Out-Null }
+          $dfs = '11-windows-server/dfs/New-LabDfs.ps1'
+          $ns = "\\$env:COMPUTERNAME\Lab"
+          & $dfs -Type Standalone -WhatIf
+          if (Get-SmbShare -Name IT -ErrorAction SilentlyContinue) { throw '-WhatIf must not create anything' }
+          & $dfs -Type Standalone
+          'IT', 'Finance', 'HR' | ForEach-Object { Get-DfsnFolderTarget -Path "$ns\$_" } | Format-Table Path, TargetPath, State -AutoSize
+          'written through the namespace' | Set-Content -Path "$ns\IT\dfs-test.txt"
+          if ((Get-Content -Path 'C:\Shares\IT\dfs-test.txt') -ne 'written through the namespace') { throw 'the file did not land in the IT share' }
+          $access = Get-SmbShareAccess -Name IT
+          $access | Format-Table AccountName, AccessRight -AutoSize
+          if ($access.AccountName -contains 'Everyone') { throw 'the IT share must not be open to everyone' }
+          if (-not ($access | Where-Object { $_.AccountName -like '*\GG-IT' -and $_.AccessRight -eq 'Change' })) { throw 'GG-IT needs change access' }
+          $again = & $dfs -Type Standalone
+          $again
+          if ($again -match '^created') { throw 'the second run created something' }
+          'DFS: namespace, 3 folders, share permissions and a file written through the namespace all checked'
