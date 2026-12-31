@@ -505,7 +505,7 @@ jobs:
 
       - name: PSScriptAnalyzer (fails on any warning or error)
         run: |
-         $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo, 11-windows-server/dfs, 11-windows-server/wsus -Filter *.ps1
+         $files = Get-ChildItem 11-windows-server/ad, 11-windows-server/gpo, 11-windows-server/dfs, 11-windows-server/wsus, 11-windows-server/hyperv -Filter *.ps1
          $issues = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Warning, Error }
          $issues | Format-Table -AutoSize
          if ($issues) { throw "$(@($issues).Count) PSScriptAnalyzer issue(s)" }
