@@ -505,7 +505,7 @@ jobs:
 
       - name: PSScriptAnalyzer (fails on any warning or error)
         run: |
-         $files = Ge         $files = Get-ChildItem 11-windows-server -Recurse -Filter *.ps1 | Where-Object { $_.Directory.Name -ne 'tests' }
+         $files = Get-ChildItem 11-windows-server -Recurse -Filter *.ps1 | Where-Object { $_.Directory.Name -ne 'tests' }
          $issues = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Warning, Error }
          $issues | Format-Table -AutoSize
          if ($issues) { throw "$(@($issues).Count) PSScriptAnalyzer issue(s)" }
